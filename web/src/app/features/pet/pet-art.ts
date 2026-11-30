@@ -63,6 +63,13 @@ export const NAME_IDEAS: Record<PetSpecies, string[]> = {
   hamster: ['Хома', 'Пирожок', 'Орешек', 'Зефирка', 'Пухляш', 'Крошка', 'Семечка', 'Хрустик'],
 };
 
+/** Те же подсказки для английского интерфейса. */
+export const NAME_IDEAS_EN: Record<PetSpecies, string[]> = {
+  cat: ['Fluffy', 'Whiskers', 'Misty', 'Peach', 'Simba', 'Luna', 'Pumpkin', 'Muffin'],
+  corgi: ['Bagel', 'Donut', 'Biscuit', 'Ginger', 'Toby', 'Cookie', 'Charlie', 'Bun'],
+  hamster: ['Hammy', 'Pie', 'Peanut', 'Marshmallow', 'Chubby', 'Tiny', 'Sunny', 'Crunchy'],
+};
+
 /** Вид с сервера («Cat») → ключ рисунка («cat»). */
 export function toSpecies(value: string | null | undefined): PetSpecies {
   const key = (value ?? '').toLowerCase();

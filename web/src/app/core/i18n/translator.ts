@@ -5,6 +5,7 @@
  * - точное совпадение строки (пробелы схлопываются);
  * - шаблоны с местами для значений: «Ищем «{}» в словаре…», {n} — только число;
  * - «5 слов», «через 3 дня» — числа с русскими формами слова переводятся с английским множественным числом;
+ * - «Подпись: значение» — если в словаре есть «Подпись:», значение переводится отдельно (или остаётся как есть);
  * - всё, что внутри [translate="no"] (слова и переводы, которые пользователь учит), не трогается.
  *
  * Словарь грузится отдельным чанком только при выборе английского.
@@ -84,7 +85,15 @@ function translateCore(text: string): string | null {
   }
 
   // Шаблон может содержать русскую форму («за последние {n} дней») — пробуем и исходный текст, и с переведёнными числами.
-  return (counted !== text ? applyPatterns(counted) : null) ?? applyPatterns(text);
+  return (counted !== text ? applyPatterns(counted) : null) ?? applyPatterns(text) ?? labelled(text);
+}
+
+/** «Аккаунт: me@mail.ru», «Выбрано: 5» — шаблон «Подпись: {{ значение }}» в Angular даёт один текстовый узел. */
+function labelled(text: string): string | null {
+  const colon = text.indexOf(': ');
+  if (colon <= 0) return null;
+  const label = exact.get(text.slice(0, colon + 1));
+  return label === undefined ? null : `${label} ${fragment(text.slice(colon + 2))}`;
 }
 
 function applyPatterns(text: string): string | null {

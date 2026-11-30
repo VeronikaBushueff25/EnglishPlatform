@@ -144,6 +144,14 @@
     </ul>
   } @else {
     <ul class="flex flex-col gap-2 transition-opacity" [class.opacity-60]="lexemes.isLoading()">
+      @if (dictionaryCard(); as query) {
+        <li hlmCard class="gap-2 px-5 py-4">
+          @if (lexemes.value()?.items?.length === 0) {
+            <p class="text-muted-foreground text-sm">В общей базе «{{ query }}» нет — ищем в словаре.</p>
+          }
+          <app-word-lookup [text]="query" (wordAdded)="lexemes.reload()" />
+        </li>
+      }
       @if (lexemes.hasValue()) {
         @for (lexeme of lexemes.value().items; track lexeme.id) {
           <li>
@@ -192,12 +200,7 @@
             </a>
           </li>
         } @empty {
-          @if (dictionaryQuery(); as query) {
-            <li hlmCard class="gap-2 px-5 py-4">
-              <p class="text-muted-foreground text-sm">В общей базе «{{ query }}» нет — ищем в словаре.</p>
-              <app-word-lookup [text]="query" (wordAdded)="lexemes.reload()" />
-            </li>
-          } @else {
+          @if (!dictionaryQuery()) {
             <li class="text-muted-foreground py-10 text-center">
               Ничего не нашли. Можно
               <a routerLink="/dictionary/words/new" class="text-primary font-medium underline-offset-4 hover:underline">добавить своё слово</a>.

@@ -76,11 +76,11 @@ import { PetView } from '../pet/pet-view';
         }
 
         @if (i.cloudTipsUrl || i.boostyUrl) {
-          <div class="grid gap-3 sm:grid-cols-2">
+          <div class="grid gap-3 sm:grid-cols-1">
             @if (i.cloudTipsUrl) {
               <a [href]="i.cloudTipsUrl" target="_blank" rel="noopener" (click)="opened.set(true)"
                  class="hover:border-primary flex flex-col gap-1 rounded-3xl border p-4 transition-colors">
-                <span class="flex items-center gap-2 font-semibold"><ng-icon name="lucideHeart" class="text-rose-500" /> Разово</span>
+                <span class="flex items-center gap-2 font-semibold"><ng-icon name="lucideHeart" class="text-rose-500" /> Поддержать</span>
                 <span class="text-muted-foreground text-sm">Любая сумма картой или через СБП, через CloudTips от Т-Банка. Даже 100 ₽ — это день работы сервера.</span>
               </a>
             }

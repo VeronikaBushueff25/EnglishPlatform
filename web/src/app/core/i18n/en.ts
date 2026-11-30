@@ -112,7 +112,7 @@ const exact: Record<string, string> = {
   'Часовой пояс': 'Time zone',
   'Укажите часовой пояс': 'Choose a time zone',
   'От него зависит, когда начинается новый учебный день.': 'It decides when a new study day starts.',
-  'Взять с устройства:': 'Use the device’s:',
+  'Взять с устройства:': 'From this device:',
   'Обучение': 'Learning',
   'Расскажите немного о себе: цели и дневная нагрузка помогут подобрать занятия.': 'Tell us a little about yourself: goals and daily load help us tailor your lessons.',
   'Язык интерфейса': 'Interface language',
@@ -517,7 +517,7 @@ const exact: Record<string, string> = {
   'Другие языки.': 'Other languages.',
   'Изучение других языков и поддержка многоязычного интерфейса.': 'Support for learning multiple languages and a multilingual interface..',
   'Разговорный партнёр на ИИ.': 'An AI conversation partner.',
-  'Разово': 'One-time',
+  'Поддержать': 'Support',
   'Расскажите об Owlish тому, кто давно собирается учить английский. Для одного разработчика это лучшая реклама.': 'Tell someone who has long meant to learn English about Owlish. For a solo developer, that’s the best advertising.',
   'Сейчас собираем на:': 'Currently raising for:',
   'Сервер и база.': 'Server and database.',
@@ -1048,6 +1048,9 @@ const patterns: [string, string][] = [
   ['Обновлено: {}.', 'Updated: {}.'],
   ['Пропущено, потому что уже есть: {}.', 'Skipped because they already exist: {}.'],
   ['Строка {n}:', 'Row {}:'],
+  ['Повторим {}', 'Next review {}'],
+  ['{} · верных ответов {n} из {n}', '{0} · {1} of {2} correct'],
+  ['· верных ответов {n} из {n}', '· {0} of {1} correct'],
   ['вспоминаете сами и через {n} дн.', 'you recall it yourself even after {} days'],
 
   // Практика

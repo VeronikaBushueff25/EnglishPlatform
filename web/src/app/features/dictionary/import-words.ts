@@ -10,6 +10,7 @@ import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { Api } from '../../core/api/api';
+import { I18n } from '../../core/i18n/i18n';
 import { adminImportLexemes, importMyWords } from '../../core/api/functions';
 import { ImportResult } from '../../core/api/models/import-result';
 import { problemMessage } from '../../core/http/problem';
@@ -24,6 +25,13 @@ const SAMPLES = {
     'bread;;;;;;',
     'break the ice;растопить лёд | разрядить обстановку;B2;идиома;;;',
     'bump into;случайно встретить;B1;;;;Фразовый глагол',
+  ],
+  myEn: [
+    'word;translation;level;type;example;example translation;note',
+    'serendipity;счастливая случайность;C1;word;It was pure serendipity.;Это была чистая случайность.;from a book',
+    'bread;;;;;;',
+    'break the ice;растопить лёд | разрядить обстановку;B2;idiom;;;',
+    'bump into;случайно встретить;B1;;;;phrasal verb',
   ],
   admin: [
     'text;translation;type;part_of_speech;transcription;level;example;example_translation;categories',
@@ -56,6 +64,7 @@ const SAMPLES = {
 })
 export class ImportWords {
   private readonly api = inject(Api);
+  private readonly i18n = inject(I18n);
 
   /**
    * Из данных маршрута: 'admin' — импорт в общую базу. Привязка маршрута к входам передаёт undefined,
@@ -64,7 +73,9 @@ export class ImportWords {
   readonly mode = input<'my' | 'admin' | undefined>();
   protected readonly isAdmin = computed(() => this.mode() === 'admin');
   protected readonly backLink = computed(() => (this.isAdmin() ? '/admin/lexemes' : '/dictionary'));
-  protected readonly sample = computed(() => (this.isAdmin() ? SAMPLES.admin : SAMPLES.my).join('\n'));
+  protected readonly sample = computed(() =>
+    (this.isAdmin() ? SAMPLES.admin : this.i18n.language() === 'En' ? SAMPLES.myEn : SAMPLES.my).join('\n'),
+  );
 
   protected readonly content = signal('');
   protected readonly fileName = signal<string | null>(null);

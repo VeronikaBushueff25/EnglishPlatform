@@ -10,13 +10,14 @@ import { HlmCheckboxImports } from '@spartan-ng/helm/checkbox';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { Api } from '../../core/api/api';
+import { I18n } from '../../core/i18n/i18n';
 import { getPracticeWords } from '../../core/api/fn/practice/get-practice-words';
 import { PetDto } from '../../core/api/models/pet-dto';
 import { PetQuestDto } from '../../core/api/models/pet-quest-dto';
 import { PetSpecies as ApiSpecies } from '../../core/api/models/pet-species';
 import { problemMessage } from '../../core/http/problem';
 import { Pronunciation } from '../../shared/pronunciation';
-import { ACCESSORIES, NAME_IDEAS, PALETTES, PetAccessory, PetMood, PetSpecies, SPECIES_LABELS, toSpecies } from './pet-art';
+import { ACCESSORIES, NAME_IDEAS, NAME_IDEAS_EN, PALETTES, PetAccessory, PetMood, PetSpecies, SPECIES_LABELS, toSpecies } from './pet-art';
 import { PetQuiz } from './pet-quiz';
 import { PetRoom } from './pet-room';
 import { DECOR, DECOR_COUNTERS, MOOD_LABELS, PetLine, PetStore, PetWord, QUESTS, STAGE_LABELS, baseMood, isNight, n, nextQuest, petLine, stageOf } from './pet-store';
@@ -334,6 +335,7 @@ function writeLocal(key: string, value: string): void {
 export class PetPage {
   protected readonly store = inject(PetStore);
   private readonly api = inject(Api);
+  private readonly i18n = inject(I18n);
   private readonly pronunciation = inject(Pronunciation);
 
   protected readonly species = SPECIES;
@@ -350,8 +352,9 @@ export class PetPage {
   // Знакомство
   protected readonly kind = signal<PetSpecies>('cat');
   protected readonly palette = signal('ginger');
-  protected readonly name = signal(NAME_IDEAS.cat[0]);
-  protected readonly nameIdeas = computed(() => NAME_IDEAS[this.kind()].slice(0, 5));
+  private readonly allNameIdeas = computed(() => (this.i18n.language() === 'En' ? NAME_IDEAS_EN : NAME_IDEAS));
+  protected readonly name = signal(this.allNameIdeas().cat[0]);
+  protected readonly nameIdeas = computed(() => this.allNameIdeas()[this.kind()].slice(0, 5));
 
   protected readonly busy = signal(false);
   protected readonly quizOpen = signal(false);
@@ -481,14 +484,15 @@ export class PetPage {
 
   protected pickSpecies(s: PetSpecies): void {
     if (s === this.kind()) return;
-    const wasIdea = NAME_IDEAS[this.kind()].includes(this.name());
+    const ideas = this.allNameIdeas();
+    const wasIdea = ideas[this.kind()].includes(this.name());
     this.kind.set(s);
     this.palette.set(Object.keys(PALETTES[s])[0]);
-    if (wasIdea || !this.name().trim()) this.name.set(NAME_IDEAS[s][0]);
+    if (wasIdea || !this.name().trim()) this.name.set(ideas[s][0]);
   }
 
   protected randomName(): void {
-    const ideas = NAME_IDEAS[this.kind()].filter((x) => x !== this.name());
+    const ideas = this.allNameIdeas()[this.kind()].filter((x) => x !== this.name());
     this.name.set(ideas[Math.floor(Math.random() * ideas.length)]);
   }
 

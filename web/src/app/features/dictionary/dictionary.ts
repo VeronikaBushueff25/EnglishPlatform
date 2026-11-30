@@ -101,6 +101,17 @@ export class Dictionary {
     const q = f.search.trim();
     return !f.type && !f.level && !f.categoryId && looksEnglish(q) && q.length >= 2 ? q : null;
   });
+  /**
+   * Английское слово ищем и во внешнем словаре, даже если в базе нашлось похожее: по «run» база может вернуть
+   * только «running» и «overrun». Сервер ставит точное совпадение первым — если оно есть, карточка не нужна.
+   * Ждём, пока список загрузится, чтобы не дёргать словарь на промежуточных запросах.
+   */
+  protected readonly dictionaryCard = computed(() => {
+    const query = this.dictionaryQuery();
+    if (!query || this.page() !== 1 || this.lexemes.isLoading() || !this.lexemes.hasValue()) return null;
+    const first = this.lexemes.value().items[0];
+    return first && first.text.trim().toLowerCase() === query.toLowerCase() ? null : query;
+  });
   protected readonly filtered = computed(() => {
     const f = this.filter();
     return !!(f.search || f.type || f.level || f.categoryId);

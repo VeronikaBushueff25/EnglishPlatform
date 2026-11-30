@@ -27,6 +27,12 @@ describe('translator', () => {
     expect(translateForTest('За последние 30 дней, сегодня — 4.')).toBe('Over the last 30 days, today — 4.');
   });
 
+  it('translates "Label: value" text nodes by the label', () => {
+    expect(translateForTest('Выбрано: 5')).toBe('Selected: 5');
+    expect(translateForTest('Аккаунт: me@example.com')).toBe('Account: me@example.com');
+    expect(translateForTest('Неизвестная подпись: 5')).toBeNull();
+  });
+
   it('leaves unknown text alone', () => {
     expect(translateForTest('счастливая случайность')).toBeNull();
     expect(translateForTest('serendipity')).toBeNull();
