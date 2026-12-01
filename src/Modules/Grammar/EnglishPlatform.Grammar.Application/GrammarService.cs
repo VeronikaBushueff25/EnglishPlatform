@@ -12,6 +12,8 @@ public interface IGrammarDb
 
     DbSet<ErrorTagInfo> ErrorTags { get; }
 
+    DbSet<ErrorSentence> ErrorSentences { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }
 

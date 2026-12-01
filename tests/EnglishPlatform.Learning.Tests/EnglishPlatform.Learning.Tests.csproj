@@ -24,6 +24,7 @@
     <ProjectReference Include="../../src/Modules/LearningProfiles/EnglishPlatform.LearningProfiles.Application/EnglishPlatform.LearningProfiles.Application.csproj" />
     <ProjectReference Include="../../src/Modules/Analytics/EnglishPlatform.Analytics.Application/EnglishPlatform.Analytics.Application.csproj" />
     <ProjectReference Include="../../src/Modules/Vocabulary/EnglishPlatform.Vocabulary.Application/EnglishPlatform.Vocabulary.Application.csproj" />
+    <ProjectReference Include="../../src/Modules/Grammar/EnglishPlatform.Grammar.Infrastructure/EnglishPlatform.Grammar.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

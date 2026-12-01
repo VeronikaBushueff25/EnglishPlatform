@@ -161,6 +161,7 @@ export const QUESTS: Record<string, { request: string; action: string; url: stri
   Quiz: { request: 'Ответь на мои вопросы о словах.', action: 'Ответить', url: null },
   Listen: { request: 'Послушай слова и угадай перевод — сыграй «На слух».', action: 'Играть «На слух»', url: '/practice/listen' },
   Spell: { request: 'Напиши для меня слова по-английски — сыграй «Напиши слово».', action: 'Играть «Напиши слово»', url: '/practice/spell' },
+  FindError: { request: 'Найди ошибки в предложениях — сыграй «Найди ошибку».', action: 'Играть «Найди ошибку»', url: '/practice/find-error' },
   DayChest: { request: 'Выполни все просьбы дня — и я открою сундук с угощениями!', action: '', url: null },
 };
 

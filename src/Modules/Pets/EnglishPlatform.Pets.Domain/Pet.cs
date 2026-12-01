@@ -50,6 +50,7 @@ public enum PetActivity
     Quiz,
     Listen,
     Spell,
+    FindError,
 
     /// <summary>«Сундук дня»: открывается, когда выполнены все остальные просьбы дня.</summary>
     DayChest,
@@ -172,7 +173,7 @@ public sealed class Pet : Entity<Guid>
         [PetSpecies.Hamster] = ["golden", "white", "gray", "chocolate"],
     };
 
-    private static readonly PetActivity[] Games = [PetActivity.Match, PetActivity.Blitz, PetActivity.Scramble, PetActivity.Listen, PetActivity.Spell];
+    private static readonly PetActivity[] Games = [PetActivity.Match, PetActivity.Blitz, PetActivity.Scramble, PetActivity.Listen, PetActivity.Spell, PetActivity.FindError];
 
     private readonly List<PetQuest> _quests = [];
 
@@ -381,7 +382,7 @@ public sealed class Pet : Entity<Guid>
             case PetActivity.Reading:
                 TextsRead += amount;
                 break;
-            case PetActivity.Match or PetActivity.Blitz or PetActivity.Scramble or PetActivity.Listen or PetActivity.Spell:
+            case PetActivity.Match or PetActivity.Blitz or PetActivity.Scramble or PetActivity.Listen or PetActivity.Spell or PetActivity.FindError:
                 GamesPlayed += amount;
                 break;
         }

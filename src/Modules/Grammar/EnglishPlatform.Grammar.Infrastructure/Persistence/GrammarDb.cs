@@ -15,6 +15,27 @@ public sealed class GrammarDb(DbContextOptions<GrammarDb> options) : ModuleDbCon
     public DbSet<GrammarTopic> Topics => Set<GrammarTopic>();
 
     public DbSet<ErrorTagInfo> ErrorTags => Set<ErrorTagInfo>();
+
+    public DbSet<ErrorSentence> ErrorSentences => Set<ErrorSentence>();
+}
+
+internal sealed class ErrorSentenceConfiguration : IEntityTypeConfiguration<ErrorSentence>
+{
+    public void Configure(EntityTypeBuilder<ErrorSentence> sentence)
+    {
+        sentence.ToTable("error_sentences");
+        sentence.HasKey(s => s.Id);
+        sentence.Property(s => s.Id).ValueGeneratedNever();
+        sentence.Property(s => s.Level).HasMaxLength(2);
+        sentence.Property(s => s.Category).HasMaxLength(ErrorSentence.MaxCategoryLength);
+        sentence.Property(s => s.Wrong).HasMaxLength(ErrorSentence.MaxSentenceLength);
+        sentence.Property(s => s.Correct).HasMaxLength(ErrorSentence.MaxSentenceLength);
+        sentence.Property(s => s.Explanation).HasMaxLength(ErrorSentence.MaxExplanationLength);
+        sentence.Property(s => s.TopicSlug).HasMaxLength(GrammarTopic.MaxSlugLength);
+        sentence.Ignore(s => s.Span);
+        sentence.HasIndex(s => s.Wrong).IsUnique();
+        sentence.HasIndex(s => new { s.IsActive, s.Level });
+    }
 }
 
 internal sealed class GrammarTopicConfiguration : IEntityTypeConfiguration<GrammarTopic>

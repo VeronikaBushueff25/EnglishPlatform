@@ -21,8 +21,10 @@ public sealed class GrammarModule : IModule
         services.AddModuleDbContext<GrammarDb>(configuration, GrammarDb.SchemaName);
         services.AddScoped<IGrammarDb>(sp => sp.GetRequiredService<GrammarDb>());
         services.AddScoped<GrammarService>();
+        services.AddScoped<FindErrorService>();
         services.AddScoped<IGrammarHints, GrammarHints>();
         services.AddScoped<IModuleInitializer, GrammarInitializer>();
+        services.AddScoped<IModuleInitializer, FindErrorInitializer>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)

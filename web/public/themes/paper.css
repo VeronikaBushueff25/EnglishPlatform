@@ -20,7 +20,7 @@
   --sidebar-primary: oklch(0.48 0.1 50);
 }
 :root.dark[data-palette="paper"] {
-  --background: oklch(0.2 0.015 70);
+  --background: oklch(0.147 0.004 49.25);
   --foreground: oklch(0.91 0.03 85);
   --card: oklch(0.24 0.018 70);
   --card-foreground: oklch(0.91 0.03 85);

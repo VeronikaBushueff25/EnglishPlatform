@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="../EnglishPlatform.Grammar.Domain/EnglishPlatform.Grammar.Domain.csproj" />
     <ProjectReference Include="../EnglishPlatform.Grammar.Contracts/EnglishPlatform.Grammar.Contracts.csproj" />
+    <ProjectReference Include="../../LearningProfiles/EnglishPlatform.LearningProfiles.Contracts/EnglishPlatform.LearningProfiles.Contracts.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
   </ItemGroup>
 </Project>

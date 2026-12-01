@@ -63,7 +63,7 @@ public sealed class PetTests
         pet.EnsureQuests(Today);
         pet.Quests.Count.ShouldBe(4);
         pet.Quests[0].Kind.ShouldBe(PetActivity.Lesson);
-        pet.Quests[1].Kind.ShouldBeOneOf(PetActivity.Match, PetActivity.Blitz, PetActivity.Scramble, PetActivity.Listen, PetActivity.Spell);
+        pet.Quests[1].Kind.ShouldBeOneOf(PetActivity.Match, PetActivity.Blitz, PetActivity.Scramble, PetActivity.Listen, PetActivity.Spell, PetActivity.FindError);
         pet.Quests[3].Kind.ShouldBe(PetActivity.DayChest);
         pet.Quests[2].Kind.ShouldBeOneOf(PetActivity.Reading, PetActivity.AddWords, PetActivity.Quiz, PetActivity.MistakesLesson);
 

@@ -78,6 +78,7 @@ export const routes: Routes = [
       { path: 'scramble', title: 'Собери слово', loadComponent: () => import('./features/practice/games').then((m) => m.ScrambleGame) },
       { path: 'listen', title: 'На слух', loadComponent: () => import('./features/practice/games-extra').then((m) => m.ListenGame) },
       { path: 'spell', title: 'Напиши слово', loadComponent: () => import('./features/practice/games-extra').then((m) => m.SpellGame) },
+      { path: 'find-error', title: 'Найди ошибку', loadComponent: () => import('./features/practice/find-error').then((m) => m.FindError) },
     ],
   },
   {
@@ -177,6 +178,15 @@ export const routes: Routes = [
         title: 'Слово общей базы',
         loadComponent: () => import('./features/admin/lexemes/admin-lexeme-form').then((m) => m.AdminLexemeForm),
       },
+    ],
+  },
+  {
+    path: 'admin/find-error',
+    canActivate: [adminGuard],
+    children: [
+      { path: '', title: 'Найди ошибку', loadComponent: () => import('./features/admin/find-error/admin-find-error').then((m) => m.AdminFindError) },
+      { path: 'new', title: 'Новое задание', loadComponent: () => import('./features/admin/find-error/admin-find-error').then((m) => m.AdminFindErrorForm) },
+      { path: ':id', title: 'Задание', loadComponent: () => import('./features/admin/find-error/admin-find-error').then((m) => m.AdminFindErrorForm) },
     ],
   },
   {

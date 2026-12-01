@@ -14,13 +14,11 @@
   --muted-foreground: oklch(0.52 0.02 205);
   --accent: oklch(0.95 0.018 205);
   --accent-foreground: oklch(0.23 0.02 205);
-  --border: oklch(0.91 0.015 205);
-  --input: oklch(0.91 0.015 205);
   --ring: oklch(0.52 0.12 205);
   --sidebar-primary: oklch(0.52 0.12 205);
 }
 :root.dark[data-palette="ocean"] {
-  --background: oklch(0.17 0.018 205);
+  --background: oklch(0.133 0.024 216.728);
   --foreground: oklch(0.97 0.006 205);
   --card: oklch(0.21 0.021 205);
   --card-foreground: oklch(0.97 0.006 205);
