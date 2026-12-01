@@ -6,8 +6,8 @@ using Microsoft.EntityFrameworkCore;
 namespace EnglishPlatform.Vocabulary.Infrastructure.Seed;
 
 /// <summary>
-/// Стартовая библиотека для чтения, написана для проекта. Первый пакет — 10 текстов A1–C1, второй — ещё 12 (A1–C2).
-/// Каждый пакет загружается один раз (второй — по заголовку первого его текста), удалённые администратором тексты
+/// Стартовая библиотека для чтения, написана для проекта. Первый пакет — 10 текстов A1–C1, второй — ещё 12 (A1–C2), третий — 14.
+/// Каждый пакет загружается один раз (следующие — по заголовку первого их текста), удалённые администратором тексты
 /// не возвращаются. Дальше текстами управляет администратор.
 /// </summary>
 internal sealed class ReadingSeed(VocabularyDb db, TimeProvider time) : IModuleInitializer
@@ -23,11 +23,16 @@ internal sealed class ReadingSeed(VocabularyDb db, TimeProvider time) : IModuleI
             }
         }
 
-        string marker = SecondBatch[0].Title;
-        if (!await db.ReadingTexts.AnyAsync(t => t.Title == marker, cancellationToken))
+        foreach (ReadingTextData[] batch in (ReadingTextData[][])[SecondBatch, ThirdBatch])
         {
+            string marker = batch[0].Title;
+            if (await db.ReadingTexts.AnyAsync(t => t.Title == marker, cancellationToken))
+            {
+                continue;
+            }
+
             HashSet<string> titles = (await db.ReadingTexts.Select(t => t.Title).ToListAsync(cancellationToken)).ToHashSet();
-            foreach (ReadingTextData text in SecondBatch.Where(t => !titles.Contains(t.Title)))
+            foreach (ReadingTextData text in batch.Where(t => !titles.Contains(t.Title)))
             {
                 db.ReadingTexts.Add(ReadingText.Create(text, now));
             }
@@ -234,6 +239,142 @@ internal sealed class ReadingSeed(VocabularyDb db, TimeProvider time) : IModuleI
             This, arguably, is where the real interest lies. The lexicon of a language is not a neutral inventory of the world but a record of what its speakers have found it necessary or pleasurable to name. To learn a language well is therefore to acquire not simply a new set of labels but a subtly altered way of carving up experience, one in which certain distinctions become salient and others recede.
 
             Translators, accordingly, are less like engineers building bridges than like diplomats, perpetually negotiating between what can be said and what can merely be gestured towards.
+            """, true),
+    ];
+
+    /// <summary>Третий пакет: ещё 14 текстов A1–C2 — животные, погода, путешествия, здоровье, кино, города.</summary>
+    public static readonly ReadingTextData[] ThirdBatch =
+    [
+        new("My dog Max", CefrLevel.A1, "Животные", """
+            I have a dog. His name is Max. He is three years old and he is brown and white. Max is not very big, but he is very strong.
+
+            Every morning and every evening we go for a walk. Max loves the park. He runs after the ball and plays with other dogs. When it rains, he does not want to go out. He sits by the door and looks at me with sad eyes.
+
+            Max eats twice a day. His favourite food is chicken. At night he sleeps in a basket in the kitchen, but sometimes he comes into my room. He is my best friend.
+            """, true),
+
+        new("A rainy day", CefrLevel.A1, "Погода", """
+            Today it is raining. The sky is grey and the streets are wet. I do not want to go out, so I stay at home.
+
+            In the morning I make pancakes and a big cup of tea. Then I sit on the sofa with a blanket and read a book. The book is about a family in Scotland. It is funny and a little sad.
+
+            In the afternoon my sister calls me. We talk for an hour. In the evening the rain stops and I see a rainbow from my window. It is beautiful. I take a photo and send it to my sister. A rainy day can be a good day too.
+            """, true),
+
+        new("My favourite café", CefrLevel.A1, "Еда и покупки", """
+            There is a small café on my street. It is called "Blue Door" because it has a big blue door. I go there every Saturday.
+
+            The café is warm and quiet. There are six tables, many plants and old pictures on the walls. The owner is a man called Tom. He always smiles and remembers my name.
+
+            I usually have a cappuccino and a piece of apple cake. The cake is very good and not expensive. Sometimes I work on my laptop there, and sometimes I just look out of the window at the people in the street. It is my favourite place in the city.
+            """, true),
+
+        new("A trip to the sea", CefrLevel.A2, "Путешествия", """
+            Last summer my friends and I went to the sea for a week. We took the train early in the morning, and the journey took nine hours. We played cards, ate sandwiches and watched the fields and small towns through the window.
+
+            We stayed in a small house near the beach. It was old, but it had a lovely garden with lemon trees. Every day we swam, lay in the sun and walked along the beach. In the evenings we cooked fish on the grill and talked until late.
+
+            One day we rented a boat and went to a tiny island. There were no shops and no people, only rocks, birds and very clear water. My friend Anna saw a dolphin! It was the best day of the holiday. Now we want to go back next year.
+            """, true),
+
+        new("My first day at a new job", CefrLevel.A2, "Работа", """
+            I was very nervous on my first day at my new job. I woke up at six, although I didn't need to leave until eight. I changed my shirt three times.
+
+            The office was on the fifth floor of a tall glass building. My manager, Sarah, met me at the door and showed me around. She introduced me to the team. There were so many new names that I forgot most of them in five minutes.
+
+            In the morning I got a laptop and a long list of things to read. At lunch two colleagues invited me to a small Italian restaurant nearby. They told me funny stories about the company, and I started to feel better.
+
+            In the afternoon I made my first mistake: I sent an email to the wrong person. But Sarah just laughed and said, "Everybody does that in the first week." When I went home, I was tired but happy.
+            """, true),
+
+        new("The broken bike", CefrLevel.A2, "Повседневная жизнь", """
+            On Monday morning I was late, so I jumped on my bike and rode fast to work. Suddenly I heard a loud noise. The chain was broken, and I couldn't ride any more.
+
+            I was in a street I didn't know, and it started to rain. I pushed the bike and looked for a bus stop. Then I saw a small shop with old bicycles in the window. An old man was working inside.
+
+            "Can you help me?" I asked. He looked at the bike and said, "Give me ten minutes." He gave me a cup of coffee and fixed the chain. When I wanted to pay, he only asked for three pounds.
+
+            I was late for work, but I didn't mind. Now I always take my bike to that little shop, and the old man always makes me a coffee.
+            """, true),
+
+        new("Why sleep matters", CefrLevel.B1, "Здоровье", """
+            Most adults need between seven and nine hours of sleep a night, but many of us get much less. We stay up late to finish work, watch one more episode or scroll through our phones. Then we try to fix the problem with coffee.
+
+            Scientists say this is a bad idea. While we sleep, the brain organises the information we learnt during the day and decides what to keep. That is why students who sleep well after studying remember more than those who stay up all night. Sleep also helps the body repair itself and protects us from illness.
+
+            When we don't sleep enough, we become worse at making decisions, we get angry more easily and we often eat more, especially sweet food. After only one bad night, our reactions are slower — some experts compare driving after no sleep to driving after drinking.
+
+            The good news is that small changes help. Going to bed at the same time every day, keeping the bedroom dark and cool, and putting the phone away an hour before bed can make a real difference.
+            """, true),
+
+        new("Learning English with films", CefrLevel.B1, "Учёба", """
+            Many people say they learnt English from films and TV series. It sounds easy and fun, but does it really work? The answer is yes — if you do it in the right way.
+
+            First, choose something you actually enjoy. If the story is interesting, you will watch more and you won't notice how much time you spend with the language. Comedies and series about everyday life are usually better than action films, because the characters talk a lot and use common phrases.
+
+            Second, use subtitles wisely. At the beginning, subtitles in your own language are fine. Later, switch to English subtitles: you will hear the words and see them at the same time. When you feel confident, try watching without any subtitles at all.
+
+            Finally, be active. Stop the video when you hear a useful phrase, write it down and repeat it out loud. Watch your favourite scenes again. After a few months you will be surprised how much you understand.
+            """, true),
+
+        new("A small town festival", CefrLevel.B1, "Культура", """
+            Every September the small town where my grandparents live holds a festival. For most of the year the town is very quiet, but for three days it becomes the busiest place in the area.
+
+            The festival began more than a hundred years ago as a celebration of the harvest. Farmers brought their best vegetables and animals, and there was a prize for the biggest pumpkin. The pumpkin competition still exists, and some of the pumpkins weigh more than two hundred kilos!
+
+            Today the festival also has music, dancing and food from all over the world. Local families open their gardens and sell homemade jam, cheese and bread. In the evening everyone goes to the main square, where a band plays until midnight.
+
+            My favourite part is the last night, when hundreds of paper lanterns are lit and released into the sky. People write wishes on them. Last year I wrote that I wanted to speak English fluently. I'm still working on it.
+            """, true),
+
+        new("Is social media making us lonely?", CefrLevel.B2, "Медиа", """
+            Social media was supposed to bring people closer together. Never before has it been so easy to stay in touch with old friends, share news with family on the other side of the world or find people who share our hobbies. And yet surveys suggest that loneliness, particularly among young adults, has been rising for years.
+
+            Some researchers believe the two trends are connected. When we scroll through other people's carefully selected photos — the holidays, the parties, the perfect breakfasts — we tend to compare them with our ordinary lives and feel left out. Time spent online may also replace face-to-face meetings, which seem to matter more for our wellbeing than any number of likes.
+
+            Others argue that the picture is more complicated. For people who are isolated because of illness, distance or shyness, online communities can be a genuine lifeline. What seems to matter is not how much time we spend on social media but how we use it: actively chatting with friends appears to make people feel better, while passively scrolling tends to make them feel worse.
+
+            The lesson, perhaps, is not to delete every app but to use them more deliberately — as a bridge to real relationships rather than a replacement for them.
+            """, true),
+
+        new("The rise of electric scooters", CefrLevel.B2, "Города", """
+            A few years ago they were almost unknown; today, in many cities, it is hard to walk down a street without passing a row of rental electric scooters. Supporters say they are the perfect solution for short trips: cheap, fast and much cleaner than cars. Critics say they are dangerous, messy and a nuisance for pedestrians.
+
+            Both sides have a point. Scooters can genuinely reduce traffic when they replace car journeys, and they make it easier to get from the nearest metro station to the office. However, studies show that many riders would otherwise have walked or taken public transport, which means the environmental benefit is smaller than it first appears. The scooters themselves also wear out quickly, and producing their batteries has its own cost.
+
+            Safety is another concern. Accidents involving scooters have increased sharply, often because riders travel too fast on pavements or ride without helmets. Some cities have responded by introducing speed limits, special parking zones and fines; a few have banned rental scooters altogether.
+
+            Whether scooters become a permanent part of urban life will probably depend on how well cities manage to fit them into their streets.
+            """, true),
+
+        new("The myth of multitasking", CefrLevel.C1, "Психология", """
+            Few qualities are praised as readily in job advertisements as the ability to multitask. We answer emails during meetings, listen to podcasts while cooking and keep a dozen browser tabs open as a matter of course, convinced that doing several things at once is the hallmark of an efficient mind.
+
+            Cognitive scientists, however, have been casting doubt on this belief for decades. What we experience as multitasking is, for the most part, rapid switching between tasks, and each switch carries a cost. The brain needs time to disengage from one set of rules and load another, and in the process attention lapses and errors creep in. In laboratory studies, people who alternate between tasks typically take considerably longer and make more mistakes than those who complete the same tasks one after another.
+
+            Perhaps most strikingly, heavy multitaskers tend to overestimate their own abilities. Research suggests they are, if anything, more easily distracted by irrelevant information than people who rarely multitask — precisely the opposite of what one might expect from all that practice.
+
+            None of this means we can never combine activities: walking while talking poses little difficulty, because one of the two has become automatic. But for anything requiring genuine thought, the most productive strategy may be the least fashionable one: doing one thing at a time, and doing it properly.
+            """, true),
+
+        new("Why we love horror films", CefrLevel.C1, "Культура", """
+            On the face of it, the popularity of horror films is something of a puzzle. Most of us go to considerable lengths to avoid fear in everyday life, yet millions willingly pay to spend two hours being terrified in a dark cinema.
+
+            One explanation is that horror offers fear without real danger. Our bodies react as if we were under threat — the racing heart, the sweaty palms, the sudden jump — but at some level we know we are perfectly safe. When the tension is released, many people experience a pleasant rush of relief, not unlike the feeling at the end of a roller-coaster ride.
+
+            Psychologists have also suggested that horror allows us to rehearse our responses to threatening situations, much as children's games of chase prepare them for real-life escapes. Interestingly, one study found that fans of horror films coped better with the anxieties of the pandemic than non-fans, perhaps because they were more practised at managing fear.
+
+            There is a social dimension, too. Watching a frightening film with friends creates a shared experience — the screams, the nervous laughter, the arguments afterwards about who was most scared. Fear, it turns out, can be surprisingly good company.
+            """, true),
+
+        new("The tyranny of metrics", CefrLevel.C2, "Общество", """
+            It has become an article of faith in modern organisations that whatever cannot be measured cannot be managed. Hospitals are ranked by waiting times, schools by examination results, academics by citation counts, and employees by an ever-expanding array of performance indicators. The appeal is obvious: numbers promise objectivity, transparency and accountability in place of the vagaries of personal judgement.
+
+            Yet the economist Charles Goodhart identified the flaw in this logic decades ago. Once a measure becomes a target, it ceases to be a good measure. People, being resourceful, learn to optimise for the indicator rather than for the outcome it was meant to reflect. Schools teach to the test; hospitals reclassify patients to meet deadlines; researchers slice their findings into as many publications as possible. The metric improves while the underlying reality stagnates or deteriorates.
+
+            There is a subtler cost as well. When professionals are judged chiefly by numbers, the intrinsic motivation that drew them to their vocation — the satisfaction of a job well done, the sense of serving others — tends to be crowded out by the anxious pursuit of quantifiable results. What cannot be counted, such as the patience of a good teacher or the judgement of an experienced nurse, quietly drops out of view.
+
+            None of this amounts to an argument against measurement as such. Data can illuminate problems that intuition overlooks. The danger lies in mistaking the map for the territory, and in forgetting that the most important things are often the hardest to quantify.
             """, true),
     ];
 }

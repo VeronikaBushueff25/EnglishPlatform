@@ -11,10 +11,12 @@ import { getLearningToday } from '../../core/api/fn/learning/get-learning-today'
 import { getLearningPlan } from '../../core/api/fn/placement/get-learning-plan';
 import { AuthService } from '../../core/auth/auth.service';
 import { HealthService } from '../../core/health/health.service';
+import { LevelForecast } from '../stats/level-forecast';
+import { DailyGoals } from './daily-goals';
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, NgIcon, HlmBadgeImports, HlmButtonImports, HlmCardImports],
+  imports: [RouterLink, NgIcon, DailyGoals, LevelForecast, HlmBadgeImports, HlmButtonImports, HlmCardImports],
   providers: [provideIcons({ lucideBookOpen, lucideBrain, lucideGauge, lucidePlay, lucideRepeat, lucideSparkles, lucideTarget })],
   templateUrl: './home.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

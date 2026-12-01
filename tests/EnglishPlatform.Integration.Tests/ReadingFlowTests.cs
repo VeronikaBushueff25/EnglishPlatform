@@ -32,6 +32,33 @@ public sealed class ReadingFlowTests(ApiFactory factory) : IClassFixture<ApiFact
     }
 
     [Fact]
+    public async Task Read_mark_is_saved_once_and_shown_in_the_text_and_the_list()
+    {
+        factory.SkipIfUnavailable();
+        HttpClient client = await UserClientAsync();
+        JsonElement list = await GetJsonAsync(client, "/api/v1/reading/texts?pageSize=50");
+        list.GetProperty("totalCount").GetInt32().ShouldBeGreaterThanOrEqualTo(36);
+        Guid id = list.GetProperty("items")[0].GetProperty("id").GetGuid();
+        (await GetJsonAsync(client, $"/api/v1/reading/texts/{id}")).GetProperty("readAt").ValueKind.ShouldBe(JsonValueKind.Null);
+
+        JsonElement first = await PostJsonAsync(client, $"/api/v1/reading/texts/{id}/read", new { });
+        first.GetProperty("firstTime").GetBoolean().ShouldBeTrue();
+        JsonElement again = await PostJsonAsync(client, $"/api/v1/reading/texts/{id}/read", new { });
+        again.GetProperty("firstTime").GetBoolean().ShouldBeFalse();
+        again.GetProperty("readAt").GetDateTimeOffset().ShouldBe(first.GetProperty("readAt").GetDateTimeOffset());
+
+        (await GetJsonAsync(client, $"/api/v1/reading/texts/{id}")).GetProperty("readAt").ValueKind.ShouldBe(JsonValueKind.String);
+        JsonElement listed = (await GetJsonAsync(client, "/api/v1/reading/texts?pageSize=50")).GetProperty("items")
+            .EnumerateArray().Single(t => t.GetProperty("id").GetGuid() == id);
+        listed.GetProperty("readAt").ValueKind.ShouldBe(JsonValueKind.String);
+
+        // Отметка — личная: у другого пользователя текст не прочитан.
+        HttpClient other = await UserClientAsync();
+        (await GetJsonAsync(other, $"/api/v1/reading/texts/{id}")).GetProperty("readAt").ValueKind.ShouldBe(JsonValueKind.Null);
+        (await other.PostAsync($"/api/v1/reading/texts/{Guid.NewGuid()}/read", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task Practice_words_and_known_words_come_from_my_dictionary()
     {
         factory.SkipIfUnavailable();
@@ -76,6 +103,13 @@ public sealed class ReadingFlowTests(ApiFactory factory) : IClassFixture<ApiFact
     {
         HttpResponseMessage response = await client.GetAsync(url, Ct);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, $"GET {url}: {await response.Content.ReadAsStringAsync(Ct)}");
+        return await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+    }
+
+    private static async Task<JsonElement> PostJsonAsync(HttpClient client, string url, object body)
+    {
+        HttpResponseMessage response = await client.PostAsJsonAsync(url, body, Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, $"POST {url}: {await response.Content.ReadAsStringAsync(Ct)}");
         return await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
     }
 

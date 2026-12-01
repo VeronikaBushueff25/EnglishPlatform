@@ -159,7 +159,15 @@ export const QUESTS: Record<string, { request: string; action: string; url: stri
   Reading: { request: 'Почитай мне текст на английском.', action: 'Выбрать текст', url: '/reading' },
   AddWords: { request: 'Научи меня новым словам — добавь их в словарь.', action: 'Найти слова', url: '/dictionary' },
   Quiz: { request: 'Ответь на мои вопросы о словах.', action: 'Ответить', url: null },
+  Listen: { request: 'Послушай слова и угадай перевод — сыграй «На слух».', action: 'Играть «На слух»', url: '/practice/listen' },
+  Spell: { request: 'Напиши для меня слова по-английски — сыграй «Напиши слово».', action: 'Играть «Напиши слово»', url: '/practice/spell' },
+  DayChest: { request: 'Выполни все просьбы дня — и я открою сундук с угощениями!', action: '', url: null },
 };
+
+/** Сундук дня — не дело, а награда за все просьбы; в списках дел его не показываем. */
+export const DAY_CHEST = 'DayChest';
+export const regularQuests = (pet: PetDto): PetQuestDto[] => pet.quests.filter((q) => q.kind !== DAY_CHEST);
+export const dayChest = (pet: PetDto): PetQuestDto | undefined => pet.quests.find((q) => q.kind === DAY_CHEST);
 
 /** Вещи комнаты и за что они открываются. */
 export const DECOR: Record<string, string> = {
@@ -206,7 +214,7 @@ export interface PetLine {
 }
 
 /** Первая невыполненная просьба дня. */
-export const nextQuest = (pet: PetDto): PetQuestDto | undefined => pet.quests.find((q) => !q.done);
+export const nextQuest = (pet: PetDto): PetQuestDto | undefined => regularQuests(pet).find((q) => !q.done);
 
 function questLine(quest: PetQuestDto): PetLine {
   const info = QUESTS[quest.kind];
@@ -217,7 +225,26 @@ function questLine(quest: PetQuestDto): PetLine {
  * Что питомец «говорит» сейчас. Сначала — о деле: голоден — где взять угощения, грустит — позовёт заниматься;
  * когда всё хорошо — по очереди просьбы дня, слова из вашего словаря, похвала за серию.
  */
-export function petLine(pet: PetDto, words: PetWord[], tick: number, now = new Date()): PetLine {
+/**
+ * Просьба поддержать проект: только тем, кто точно ещё не поддержал, уже прошёл несколько занятий и сегодня
+ * позанимался (зовём в хороший момент), и только раз в несколько дней — среди остальных реплик.
+ */
+export const SUPPORT_LINES: PetLine[] = [
+  { text: 'Знаешь, Owlish делает один человек — без рекламы. Если тебе нравится учиться со мной, можно поддержать проект. А мне подарят сердечко ♥', link: { label: 'Поддержать', url: '/support' } },
+  { text: 'Мне бы так пошло сердечко… Его дарят питомцам тех, кто поддерживает Owlish.', link: { label: 'Как поддержать', url: '/support' } },
+  { text: 'Спасибо, что учишься со мной! Хочешь, чтобы у меня появились новые игры и друзья? Это можно поддержать.', link: { label: 'Поддержать проект', url: '/support' } },
+];
+
+/** Раз в столько дней питомец может попросить о поддержке. */
+export const SUPPORT_EVERY_DAYS = 4;
+
+export function asksForSupport(pet: PetDto, supporter: boolean | undefined, now = new Date()): boolean {
+  if (supporter !== false || !pet.studiedToday || n(pet.lessonsCompleted) < 3 || pet.mood !== 'Happy' && pet.mood !== 'Content') return false;
+  const day = Math.floor((now.getTime() - now.getTimezoneOffset() * 60_000) / 86_400_000);
+  return day % SUPPORT_EVERY_DAYS === 0;
+}
+
+export function petLine(pet: PetDto, words: PetWord[], tick: number, now = new Date(), supporter?: boolean): PetLine {
   const treats = n(pet.treats);
   const quest = nextQuest(pet);
   switch (pet.mood) {
@@ -245,5 +272,9 @@ export function petLine(pet: PetDto, words: PetWord[], tick: number, now = new D
   if (treats > 0 && n(pet.satiety) < 80) lines.push({ text: 'У тебя есть угощения… Я просто напоминаю.', feed: true });
   const xpLeft = n(pet.nextLevelXp) - n(pet.xp);
   if (xpLeft > 0 && xpLeft <= 30) lines.push({ text: 'Ещё чуть-чуть — и я подрасту!' });
+  if (asksForSupport(pet, supporter, now)) {
+    const day = Math.floor(now.getTime() / 86_400_000);
+    lines.push(SUPPORT_LINES[Math.floor(day / SUPPORT_EVERY_DAYS) % SUPPORT_LINES.length]);
+  }
   return lines[tick % lines.length] ?? { text: 'Привет!' };
 }

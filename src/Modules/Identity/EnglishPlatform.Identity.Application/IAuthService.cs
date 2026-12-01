@@ -12,16 +12,30 @@ public interface IAuthService
 
     Task LogoutAsync(string? refreshToken, CancellationToken cancellationToken);
 
-    /// <summary>Всегда успешен, чтобы по ответу нельзя было узнать, зарегистрирован ли email.</summary>
+    /// <summary>Отправляет код сброса. Всегда успешен, чтобы по ответу нельзя было узнать, зарегистрирован ли email.</summary>
     Task ForgotPasswordAsync(ForgotPasswordRequest request, CancellationToken cancellationToken);
 
+    /// <summary>Новый пароль по коду из письма. Заодно подтверждает почту: код пришёл на неё.</summary>
     Task<Result> ResetPasswordAsync(ResetPasswordRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Подтверждение почты текущего пользователя кодом из письма.</summary>
+    Task<Result> ConfirmEmailAsync(ConfirmEmailRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Ещё одно письмо с кодом подтверждения (не чаще раза в минуту).</summary>
+    Task<Result> ResendConfirmationAsync(CancellationToken cancellationToken);
+
+    /// <summary>Смена пароля: остальные сессии закрываются, текущая получает новый refresh-токен.</summary>
+    Task<Result<AuthSession>> ChangePasswordAsync(ChangePasswordRequest request, CancellationToken cancellationToken);
 }
 
-/// <summary>Отправка писем модуля. В MVP письмо пишется в лог; SMTP подключается без правок модуля.</summary>
+/// <summary>Письма модуля: коды и уведомления. Шаблоны — здесь, доставка (SMTP или лог) — отдельно.</summary>
 public interface IAuthEmailSender
 {
-    Task SendPasswordResetAsync(string email, string resetLink, CancellationToken cancellationToken);
+    Task SendConfirmationCodeAsync(string email, string code, CancellationToken cancellationToken);
+
+    Task SendPasswordResetCodeAsync(string email, string code, CancellationToken cancellationToken);
+
+    Task SendPasswordChangedAsync(string email, CancellationToken cancellationToken);
 }
 
 public static class AuthErrors
@@ -38,8 +52,21 @@ public static class AuthErrors
     public static readonly Error InvalidRefreshToken =
         Error.Unauthorized("auth.invalid_refresh_token", "Сессия истекла, войдите заново");
 
-    public static readonly Error InvalidResetToken =
-        Error.Validation("auth.invalid_reset_token", "Ссылка для сброса пароля недействительна или устарела");
+    public static readonly Error InvalidCode =
+        Error.Validation("auth.invalid_code", "Неверный или устаревший код. Запросите новый");
+
+    public static readonly Error ResendTooSoon =
+        Error.Conflict("auth.resend_too_soon", "Письмо уже отправлено. Новый код можно запросить через минуту");
+
+    public static readonly Error AlreadyConfirmed =
+        Error.Conflict("auth.already_confirmed", "Почта уже подтверждена");
+
+    public static readonly Error MailFailed =
+        Error.Conflict("auth.mail_failed", "Не удалось отправить письмо. Попробуйте ещё раз через пару минут");
+
+    /// <summary>Не 401: иначе клиент решит, что сессия истекла, и разлогинит.</summary>
+    public static readonly Error WrongCurrentPassword =
+        Error.Validation("auth.wrong_current_password", "Текущий пароль неверен");
 
     public static Error WeakPassword(IReadOnlyDictionary<string, string[]> details) =>
         Error.Validation("auth.weak_password", "Пароль не подходит", details);

@@ -25,6 +25,13 @@ internal static class ReadingEndpoints
             .Produces<ReadingTextDto>()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        reading.MapPost("/texts/{id:guid}/read", async (Guid id, ReadingService service, CancellationToken ct) =>
+                (await service.MarkReadAsync(id, ct)).ToHttpResult())
+            .WithName("MarkReadingTextRead")
+            .WithSummary("Отметить текст прочитанным (сохраняется; повторная отметка не меняет время)")
+            .Produces<ReadingTextReadDto>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         api.MapGet("/my-words/texts", async (ReadingService service, CancellationToken ct) => TypedResults.Ok(await service.MyWordTextsAsync(ct)))
             .WithTags("My words")
             .RequireAuthorization()

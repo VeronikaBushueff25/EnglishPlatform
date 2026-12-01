@@ -1,3 +1,4 @@
+using EnglishPlatform.Identity.Infrastructure.Email;
 using EnglishPlatform.Vocabulary.Application.Dictionary;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -22,6 +23,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private string? _connectionString;
 
     public string? SkipReason { get; private set; }
+
+    /// <summary>Письма, которые «отправило» приложение (коды подтверждения и сброса).</summary>
+    public FakeMailTransport Mail { get; } = new();
 
     public async ValueTask InitializeAsync()
     {
@@ -62,6 +66,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton<IDictionarySource>(sp => sp.GetRequiredService<FakeDictionarySource>());
             services.RemoveAll<IExampleSource>();
             services.AddSingleton<IExampleSource, FakeExampleSource>();
+            services.RemoveAll<IMailTransport>();
+            services.AddSingleton<IMailTransport>(Mail);
         });
     }
 

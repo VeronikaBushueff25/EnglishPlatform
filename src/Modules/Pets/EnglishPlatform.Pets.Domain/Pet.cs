@@ -48,6 +48,11 @@ public enum PetActivity
     Reading,
     AddWords,
     Quiz,
+    Listen,
+    Spell,
+
+    /// <summary>«Сундук дня»: открывается, когда выполнены все остальные просьбы дня.</summary>
+    DayChest,
 }
 
 /// <summary>Просьба питомца на сегодня: сделать учебное дело несколько раз и получить угощения.</summary>
@@ -167,7 +172,7 @@ public sealed class Pet : Entity<Guid>
         [PetSpecies.Hamster] = ["golden", "white", "gray", "chocolate"],
     };
 
-    private static readonly PetActivity[] Games = [PetActivity.Match, PetActivity.Blitz, PetActivity.Scramble];
+    private static readonly PetActivity[] Games = [PetActivity.Match, PetActivity.Blitz, PetActivity.Scramble, PetActivity.Listen, PetActivity.Spell];
 
     private readonly List<PetQuest> _quests = [];
 
@@ -335,8 +340,8 @@ public sealed class Pet : Entity<Guid>
     public int PatsLeft(DateOnly today) => ActionDay == today ? Math.Max(0, MaxPatsPerDay - PatsToday) : MaxPatsPerDay;
 
     /// <summary>
-    /// Просьбы на день: занятие; одна из игр (по очереди); ещё одно дело — текст, новые слова, вопросы питомца или трудные слова.
-    /// Набор зависит только от даты, поэтому одинаков на всех устройствах.
+    /// Просьбы на день: занятие; одна из игр (по очереди); ещё одно дело — текст, новые слова, вопросы питомца или трудные слова;
+    /// и «сундук дня» — награда за все три. Набор зависит только от даты, поэтому одинаков на всех устройствах.
     /// </summary>
     public void EnsureQuests(DateOnly today)
     {
@@ -357,6 +362,7 @@ public sealed class Pet : Entity<Guid>
             2 => new PetQuest(PetActivity.Quiz, 5, treats: 2, xp: 15),
             _ => new PetQuest(PetActivity.MistakesLesson, 1, treats: 2, xp: 15),
         });
+        _quests.Add(new PetQuest(PetActivity.DayChest, _quests.Count, treats: 3, xp: 25));
     }
 
     /// <summary>
@@ -375,14 +381,15 @@ public sealed class Pet : Entity<Guid>
             case PetActivity.Reading:
                 TextsRead += amount;
                 break;
-            case PetActivity.Match or PetActivity.Blitz or PetActivity.Scramble:
+            case PetActivity.Match or PetActivity.Blitz or PetActivity.Scramble or PetActivity.Listen or PetActivity.Spell:
                 GamesPlayed += amount;
                 break;
         }
 
         EnsureQuests(today);
         var completed = new List<PetQuest>();
-        foreach (PetQuest quest in _quests.Where(q => q.Kind == activity || (activity == PetActivity.MistakesLesson && q.Kind == PetActivity.Lesson)))
+        foreach (PetQuest quest in _quests.Where(q => q.Kind != PetActivity.DayChest
+                     && (q.Kind == activity || (activity == PetActivity.MistakesLesson && q.Kind == PetActivity.Lesson))))
         {
             if (quest.Advance(amount))
             {
@@ -391,6 +398,15 @@ public sealed class Pet : Entity<Guid>
                 Xp += quest.Xp;
                 QuestsCompleted++;
             }
+        }
+
+        // Каждая выполненная просьба — шаг к сундуку дня.
+        PetQuest? chest = _quests.FirstOrDefault(q => q.Kind == PetActivity.DayChest);
+        if (chest is not null && completed.Count > 0 && chest.Advance(completed.Count))
+        {
+            completed.Add(chest);
+            Treats = Math.Min(MaxTreats, Treats + chest.Treats);
+            Xp += chest.Xp;
         }
 
         return completed;

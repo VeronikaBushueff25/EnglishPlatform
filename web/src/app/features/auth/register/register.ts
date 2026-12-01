@@ -53,8 +53,8 @@ export class Register {
     try {
       const { email, password } = this.form.getRawValue();
       await this.auth.register({ email: email.trim(), password });
-      // Сразу после регистрации предлагаем заполнить профиль и цели.
-      await this.router.navigate(['/profile'], { queryParams: { welcome: 1 } });
+      // Сначала код из письма (можно отложить), потом — профиль и цели.
+      await this.router.navigate(['/confirm-email'], { queryParams: { welcome: 1 } });
     } catch (e) {
       this.error.set(problemMessage(e));
     } finally {

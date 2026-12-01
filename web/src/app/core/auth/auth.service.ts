@@ -36,6 +36,8 @@ export class AuthService {
   readonly user = computed(() => this.session()?.user ?? null);
   readonly isAuthenticated = computed(() => this.session() !== null);
   readonly isAdmin = computed(() => this.user()?.roles.includes(ADMIN_ROLE) ?? false);
+  /** Почта подтверждена кодом из письма (у гостя — true, напоминать некому). */
+  readonly emailConfirmed = computed(() => this.user()?.emailConfirmed ?? true);
 
   accessToken(): string | null {
     return this.session()?.accessToken ?? null;
@@ -53,6 +55,16 @@ export class AuthService {
 
   async register(body: RegisterRequest): Promise<void> {
     this.session.set(await this.api.invoke(register, { body }, skipAuth()));
+  }
+
+  /** Новая сессия от сервера (смена пароля выдаёт её взамен закрытых). */
+  setSession(response: AuthResponse): void {
+    this.session.set(response);
+  }
+
+  /** Почта подтверждена — отмечаем сразу, не дожидаясь следующего обновления токена. */
+  markEmailConfirmed(): void {
+    this.session.update((s) => (s ? { ...s, user: { ...s.user, emailConfirmed: true } } : s));
   }
 
   /** Обновляет access-токен по cookie. Одновременные вызовы ждут один и тот же запрос. */

@@ -53,7 +53,7 @@ public sealed class PetFlowTests(ApiFactory factory) : IClassFixture<ApiFactory>
         JsonElement restyled = await PutJsonAsync(client, "/api/v1/pet", new { palette = "tabby", name = "Барсик", accessory = (string?)null });
         restyled.GetProperty("palette").GetString().ShouldBe("tabby");
         restyled.GetProperty("name").GetString().ShouldBe("Барсик");
-        restyled.GetProperty("quests").GetArrayLength().ShouldBe(3);
+        restyled.GetProperty("quests").GetArrayLength().ShouldBe(4); // три просьбы и сундук дня
 
         // Вопрос питомца и игра из просьб дня.
         JsonElement quiz = await PostJsonAsync(client, "/api/v1/pet/quiz", new { correct = true });

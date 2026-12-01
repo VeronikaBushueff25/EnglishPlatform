@@ -35,6 +35,13 @@ services:
       Identity__PublicUrl: ${PUBLIC_URL:-http://localhost:8080}
       Identity__AdminEmail: ${ADMIN_EMAIL:-}
       Identity__AdminPassword: ${ADMIN_PASSWORD:-}
+      # Почта для кодов (подтверждение, новый пароль). Пустой SMTP_HOST — письма только в логе. См. docs/deploy.md.
+      Email__Host: ${SMTP_HOST:-}
+      Email__Port: ${SMTP_PORT:-465}
+      Email__UserName: ${SMTP_USER:-}
+      Email__Password: ${SMTP_PASSWORD:-}
+      Email__FromAddress: ${SMTP_FROM:-}
+      Email__FromName: ${SMTP_FROM_NAME:-Owlish}
       # «Поддержать проект»: ссылки на CloudTips/Boosty и необязательная цель сбора (см. docs/deploy.md).
       Support__CloudTipsUrl: ${SUPPORT_CLOUDTIPS_URL:-https://pay.cloudtips.ru/p/6b49dfii}
       Support__BoostyUrl: ${SUPPORT_BOOSTY_URL:-}

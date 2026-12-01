@@ -57,6 +57,11 @@
       <a hlmBtn variant="ghost" routerLink="/dictionary" class="h-12 w-full sm:w-auto">Мой словарь</a>
     </div>
   </section>
+
+  <div class="mt-4 grid gap-4 lg:grid-cols-2">
+    <app-daily-goals />
+    <app-level-forecast [compact]="true" />
+  </div>
 } @else {
   <section class="py-6 text-center sm:py-12">
     <span hlmBadge variant="secondary" class="mb-4">

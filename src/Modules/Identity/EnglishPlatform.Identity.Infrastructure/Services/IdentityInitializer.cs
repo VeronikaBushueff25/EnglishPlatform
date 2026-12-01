@@ -39,7 +39,7 @@ internal sealed class IdentityInitializer(
         AppUser? admin = await userManager.FindByEmailAsync(email);
         if (admin is null)
         {
-            admin = new AppUser { Id = Guid.CreateVersion7(), Email = email, UserName = email, CreatedAt = timeProvider.GetUtcNow() };
+            admin = new AppUser { Id = Guid.CreateVersion7(), Email = email, UserName = email, EmailConfirmed = true, CreatedAt = timeProvider.GetUtcNow() };
             IdentityResult created = await userManager.CreateAsync(admin, password);
             if (!created.Succeeded)
             {

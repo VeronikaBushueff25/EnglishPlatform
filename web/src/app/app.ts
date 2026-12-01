@@ -9,10 +9,12 @@ import { getMe } from './core/api/fn/profile/get-me';
 import { AuthService } from './core/auth/auth.service';
 import { I18n } from './core/i18n/i18n';
 import { PetCompanion } from './features/pet/pet-companion';
+import { EmailBanner } from './shared/email-banner';
+import { SupportStatus } from './shared/support-status';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgIcon, HlmButtonImports, HlmToaster, PetCompanion],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgIcon, HlmButtonImports, HlmToaster, PetCompanion, EmailBanner],
   providers: [provideIcons({ lucideBookOpen, lucideChartColumn, lucideGamepad2, lucideLogOut, lucidePawPrint, lucidePlay, lucideShieldCheck, lucideUserRound })],
   templateUrl: './app.html',
   host: { class: 'flex min-h-dvh flex-col' },
@@ -22,13 +24,24 @@ export class App {
   protected readonly auth = inject(AuthService);
   private readonly api = inject(Api);
   private readonly i18n = inject(I18n);
+  private readonly support = inject(SupportStatus);
 
   constructor() {
+    // Раньше отметка «поддержал» жила в браузере и скрывала приглашения у всех, кто входил с него, — убираем её.
+    try {
+      localStorage.removeItem('owlish-supporter');
+    } catch {
+      // нет localStorage — нечего убирать
+    }
+
     // Язык интерфейса хранится в профиле: после входа берём его оттуда (выбран на другом устройстве — применится и здесь).
     effect(() => {
       if (this.auth.isAuthenticated()) {
         this.api.invoke(getMe).then(
-          (me) => void this.i18n.use(me.settings.interfaceLanguage),
+          (me) => {
+            this.support.set(!!me.supporter);
+            void this.i18n.use(me.settings.interfaceLanguage);
+          },
           () => undefined,
         );
       }

@@ -53,3 +53,24 @@ public sealed class ReadingText : Entity<Guid>
 }
 
 public sealed record ReadingTextData(string Title, CefrLevel Level, string? Topic, string Body, bool IsPublished);
+
+/// <summary>Пользователь дочитал текст: одна отметка на пользователя и текст, время первой отметки.</summary>
+public sealed class ReadingTextRead
+{
+    private ReadingTextRead()
+    {
+    }
+
+    public ReadingTextRead(Guid userId, Guid readingTextId, DateTimeOffset readAt)
+    {
+        UserId = userId;
+        ReadingTextId = readingTextId;
+        ReadAt = readAt;
+    }
+
+    public Guid UserId { get; private set; }
+
+    public Guid ReadingTextId { get; private set; }
+
+    public DateTimeOffset ReadAt { get; private set; }
+}

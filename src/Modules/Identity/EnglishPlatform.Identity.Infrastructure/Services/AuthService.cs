@@ -1,4 +1,3 @@
-using System.Text;
 using EnglishPlatform.BuildingBlocks.Events;
 using EnglishPlatform.BuildingBlocks.Results;
 using EnglishPlatform.BuildingBlocks.Security;
@@ -8,7 +7,6 @@ using EnglishPlatform.Identity.Domain;
 using EnglishPlatform.Identity.Infrastructure.Persistence;
 using EnglishPlatform.Identity.Infrastructure.Tokens;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -21,8 +19,9 @@ internal sealed class AuthService(
     TokenIssuer tokenIssuer,
     IEventBus eventBus,
     IAuthEmailSender emailSender,
+    EmailCodes codes,
+    ICurrentUser currentUser,
     IOptions<JwtOptions> jwtOptions,
-    IOptions<IdentityModuleOptions> moduleOptions,
     TimeProvider timeProvider,
     ILogger<AuthService> logger) : IAuthService
 {
@@ -57,6 +56,8 @@ internal sealed class AuthService(
 
         await eventBus.PublishAsync(new UserRegistered(user.Id, email, user.CreatedAt), cancellationToken);
 
+        // Письмо с кодом — не повод сорвать регистрацию: если почта не ушла, код можно запросить ещё раз.
+        await SendConfirmationAsync(user, cancellationToken);
         return await CreateSessionAsync(user, cancellationToken);
     }
 
@@ -151,45 +152,155 @@ internal sealed class AuthService(
             return;
         }
 
-        string token = await userManager.GeneratePasswordResetTokenAsync(user);
-        string encoded = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
-        string link = QueryHelpers.AddQueryString(
-            $"{moduleOptions.Value.PublicUrl.TrimEnd('/')}/reset-password",
-            new Dictionary<string, string?> { ["email"] = user.Email, ["token"] = encoded });
-
-        await emailSender.SendPasswordResetAsync(user.Email, link, cancellationToken);
+        // Код уже ушёл меньше минуты назад — второе письмо не шлём, ответ тот же.
+        string? code = await codes.IssueAsync(user.Id, EmailCodePurpose.ResetPassword, cancellationToken);
+        if (code is not null)
+        {
+            await TrySendAsync(() => emailSender.SendPasswordResetCodeAsync(user.Email, code, cancellationToken), user.Id);
+        }
     }
 
     public async Task<Result> ResetPasswordAsync(ResetPasswordRequest request, CancellationToken cancellationToken)
     {
         AppUser? user = await userManager.FindByEmailAsync(request.Email.Trim());
-        if (user is null)
+        if (user?.Email is null)
         {
-            return AuthErrors.InvalidResetToken;
+            return AuthErrors.InvalidCode;
         }
 
-        string token;
-        try
+        // Сначала правила пароля: иначе слабый пароль «сжёг» бы код.
+        if (await ValidatePasswordAsync(user, request.NewPassword) is { } weak)
         {
-            token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(request.Token));
-        }
-        catch (FormatException)
-        {
-            return AuthErrors.InvalidResetToken;
+            return weak;
         }
 
+        if (!await codes.VerifyAsync(user.Id, EmailCodePurpose.ResetPassword, request.Code, cancellationToken))
+        {
+            return AuthErrors.InvalidCode;
+        }
+
+        string token = await userManager.GeneratePasswordResetTokenAsync(user);
         IdentityResult result = await userManager.ResetPasswordAsync(user, token, request.NewPassword);
         if (!result.Succeeded)
         {
-            return result.Errors.Any(e => e.Code == "InvalidToken")
-                ? AuthErrors.InvalidResetToken
-                : AuthErrors.WeakPassword(ToDetails(result, "newPassword"));
+            return AuthErrors.WeakPassword(ToDetails(result, "newPassword"));
+        }
+
+        // Код пришёл на эту почту — значит, она настоящая.
+        if (!user.EmailConfirmed)
+        {
+            user.EmailConfirmed = true;
+            await userManager.UpdateAsync(user);
         }
 
         // После смены пароля все старые сессии закрываются.
         await RevokeAllAsync(user.Id, timeProvider.GetUtcNow(), cancellationToken);
         await userManager.ResetAccessFailedCountAsync(user);
+        await TrySendAsync(() => emailSender.SendPasswordChangedAsync(user.Email, cancellationToken), user.Id);
         return Result.Success();
+    }
+
+    public async Task<Result> ConfirmEmailAsync(ConfirmEmailRequest request, CancellationToken cancellationToken)
+    {
+        AppUser? user = await userManager.FindByIdAsync(currentUser.UserId.ToString());
+        if (user is null)
+        {
+            return AuthErrors.InvalidRefreshToken;
+        }
+
+        if (user.EmailConfirmed)
+        {
+            return Result.Success();
+        }
+
+        if (!await codes.VerifyAsync(user.Id, EmailCodePurpose.ConfirmEmail, request.Code, cancellationToken))
+        {
+            return AuthErrors.InvalidCode;
+        }
+
+        user.EmailConfirmed = true;
+        await userManager.UpdateAsync(user);
+        logger.LogInformation("Почта пользователя {UserId} подтверждена", user.Id);
+        return Result.Success();
+    }
+
+    public async Task<Result> ResendConfirmationAsync(CancellationToken cancellationToken)
+    {
+        AppUser? user = await userManager.FindByIdAsync(currentUser.UserId.ToString());
+        if (user is null)
+        {
+            return AuthErrors.InvalidRefreshToken;
+        }
+
+        if (user.EmailConfirmed)
+        {
+            return AuthErrors.AlreadyConfirmed;
+        }
+
+        return await SendConfirmationAsync(user, cancellationToken);
+    }
+
+    public async Task<Result<AuthSession>> ChangePasswordAsync(ChangePasswordRequest request, CancellationToken cancellationToken)
+    {
+        AppUser? user = await userManager.FindByIdAsync(currentUser.UserId.ToString());
+        if (user?.Email is null)
+        {
+            return AuthErrors.InvalidRefreshToken;
+        }
+
+        IdentityResult result = await userManager.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
+        if (!result.Succeeded)
+        {
+            return result.Errors.Any(e => e.Code == "PasswordMismatch")
+                ? AuthErrors.WrongCurrentPassword
+                : AuthErrors.WeakPassword(ToDetails(result, "newPassword"));
+        }
+
+        // Остальные устройства выходят; этому выдаём новую сессию, чтобы не выкинуть со страницы.
+        await RevokeAllAsync(user.Id, timeProvider.GetUtcNow(), cancellationToken);
+        await TrySendAsync(() => emailSender.SendPasswordChangedAsync(user.Email, cancellationToken), user.Id);
+        logger.LogInformation("Пользователь {UserId} сменил пароль", user.Id);
+        return await CreateSessionAsync(user, cancellationToken);
+    }
+
+    private async Task<Result> SendConfirmationAsync(AppUser user, CancellationToken cancellationToken)
+    {
+        string? code = await codes.IssueAsync(user.Id, EmailCodePurpose.ConfirmEmail, cancellationToken);
+        if (code is null)
+        {
+            return AuthErrors.ResendTooSoon;
+        }
+
+        return await TrySendAsync(() => emailSender.SendConfirmationCodeAsync(user.Email!, code, cancellationToken), user.Id)
+            ? Result.Success()
+            : AuthErrors.MailFailed;
+    }
+
+    /// <summary>Почта могла не ответить: пишем в лог и не роняем запрос.</summary>
+    private async Task<bool> TrySendAsync(Func<Task> send, Guid userId)
+    {
+        try
+        {
+            await send();
+            return true;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogError(exception, "Не удалось отправить письмо пользователю {UserId}", userId);
+            return false;
+        }
+    }
+
+    private async Task<Error?> ValidatePasswordAsync(AppUser user, string password)
+    {
+        List<IdentityError> errors = [];
+        foreach (IPasswordValidator<AppUser> validator in userManager.PasswordValidators)
+        {
+            IdentityResult check = await validator.ValidateAsync(userManager, user, password);
+            errors.AddRange(check.Errors);
+        }
+
+        return errors.Count == 0 ? null : AuthErrors.WeakPassword(ToDetails(IdentityResult.Failed([.. errors]), "newPassword"));
     }
 
     private async Task<AuthSession> CreateSessionAsync(AppUser user, CancellationToken cancellationToken)
@@ -209,7 +320,7 @@ internal sealed class AuthService(
         (string accessToken, DateTimeOffset expiresAt) = tokenIssuer.CreateAccessToken(user.Id, user.Email!, roles);
 
         return new AuthSession(
-            new AuthResponse(accessToken, expiresAt, new AuthUser(user.Id, user.Email!, roles.ToArray())),
+            new AuthResponse(accessToken, expiresAt, new AuthUser(user.Id, user.Email!, roles.ToArray(), user.EmailConfirmed)),
             refreshToken,
             refreshExpiresAt);
     }

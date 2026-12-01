@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCheck, lucideCookie, lucideDices, lucideFlame, lucideLock, lucideMessageCircleQuestion, lucideSparkles, lucideVolume2 } from '@ng-icons/lucide';
+import { lucideCheck, lucideCookie, lucideDices, lucideFlame, lucideGift, lucideLock, lucideMessageCircleQuestion, lucideSparkles, lucideVolume2 } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
@@ -20,8 +20,9 @@ import { Pronunciation } from '../../shared/pronunciation';
 import { ACCESSORIES, NAME_IDEAS, NAME_IDEAS_EN, PALETTES, PetAccessory, PetMood, PetSpecies, SPECIES_LABELS, toSpecies } from './pet-art';
 import { PetQuiz } from './pet-quiz';
 import { PetRoom } from './pet-room';
-import { DECOR, DECOR_COUNTERS, MOOD_LABELS, PetLine, PetStore, PetWord, QUESTS, STAGE_LABELS, baseMood, isNight, n, nextQuest, petLine, stageOf } from './pet-store';
+import { DECOR, DECOR_COUNTERS, MOOD_LABELS, PetLine, PetStore, PetWord, QUESTS, STAGE_LABELS, baseMood, dayChest, isNight, n, nextQuest, petLine, regularQuests, stageOf } from './pet-store';
 import { PetView } from './pet-view';
+import { SupportStatus } from '../../shared/support-status';
 
 const SPECIES: PetSpecies[] = ['cat', 'corgi', 'hamster'];
 const API_SPECIES: Record<PetSpecies, ApiSpecies> = { cat: 'Cat', corgi: 'Corgi', hamster: 'Hamster' };
@@ -51,7 +52,7 @@ function writeLocal(key: string, value: string): void {
 @Component({
   selector: 'app-pet-page',
   imports: [FormsModule, RouterLink, NgIcon, PetView, PetRoom, PetQuiz, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmInputImports, HlmSpinnerImports],
-  providers: [provideIcons({ lucideCheck, lucideCookie, lucideDices, lucideFlame, lucideLock, lucideMessageCircleQuestion, lucideSparkles, lucideVolume2 })],
+  providers: [provideIcons({ lucideCheck, lucideCookie, lucideDices, lucideFlame, lucideGift, lucideLock, lucideMessageCircleQuestion, lucideSparkles, lucideVolume2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .bubble::after { content: ''; position: absolute; left: 50%; bottom: -7px; translate: -50% 0; border: 7px solid transparent; border-top-color: var(--card); border-bottom: 0; }
@@ -219,10 +220,10 @@ function writeLocal(key: string, value: string): void {
         <section hlmCard class="gap-3 py-4">
           <div class="px-4">
             <h2 class="font-semibold">Просьбы на сегодня</h2>
-            <p class="text-muted-foreground text-sm">Каждый день — три учебных дела. За каждое — угощения и опыт.</p>
+            <p class="text-muted-foreground text-sm">Каждый день — три учебных дела. За каждое — угощения и опыт, а за все три — сундук дня.</p>
           </div>
           <ul class="flex flex-col divide-y px-4">
-            @for (q of pet.quests; track q.kind) {
+            @for (q of dailyQuests(); track q.kind) {
               <li class="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
                 <span class="flex size-8 shrink-0 items-center justify-center rounded-full border"
                       [class.bg-success]="q.done" [class.text-white]="q.done" [class.border-success]="q.done">
@@ -239,6 +240,21 @@ function writeLocal(key: string, value: string): void {
                     <button hlmBtn variant="outline" size="sm" type="button" (click)="openQuiz()">{{ quests[q.kind].action }}</button>
                   }
                 }
+              </li>
+            }
+            @if (chest(); as c) {
+              <li class="flex items-center gap-3 py-3 last:pb-0">
+                <span class="flex size-8 shrink-0 items-center justify-center rounded-full"
+                      [class]="c.done ? 'bg-amber-400 text-white' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'">
+                  <ng-icon name="lucideGift" />
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm font-medium">{{ c.done ? 'Сундук дня открыт!' : 'Сундук дня' }}</p>
+                  <div class="bg-muted mt-1 h-1.5 overflow-hidden rounded-full">
+                    <div class="h-full rounded-full bg-amber-400 transition-all" [style.width.%]="(+c.progress / +c.target) * 100"></div>
+                  </div>
+                  <p class="text-muted-foreground mt-1 text-xs">+{{ c.treats }} угощ. · +{{ c.xp }} опыта за все просьбы дня</p>
+                </div>
               </li>
             }
           </ul>
@@ -334,6 +350,7 @@ function writeLocal(key: string, value: string): void {
 })
 export class PetPage {
   protected readonly store = inject(PetStore);
+  private readonly support = inject(SupportStatus);
   private readonly api = inject(Api);
   private readonly i18n = inject(I18n);
   private readonly pronunciation = inject(Pronunciation);
@@ -374,7 +391,9 @@ export class PetPage {
   protected readonly speciesKey = computed(() => toSpecies(this.petData()?.species));
   protected readonly stage = computed(() => (this.petData() ? stageOf(this.petData()!) : 'baby'));
   protected readonly unlockedDecor = computed(() => (this.petData()?.decor ?? []).filter((d) => d.unlocked).map((d) => d.key));
-  protected readonly openQuests = computed(() => (this.petData()?.quests ?? []).filter((q) => !q.done));
+  protected readonly openQuests = computed(() => (this.petData() ? regularQuests(this.petData()!) : []).filter((q) => !q.done));
+  protected readonly dailyQuests = computed(() => (this.petData() ? regularQuests(this.petData()!) : []));
+  protected readonly chest = computed(() => (this.petData() ? dayChest(this.petData()!) : undefined));
   /** Тронули ночью — просыпается на минуту. */
   private readonly awake = signal(false);
   protected readonly mood = computed<PetMood>(() => {
@@ -391,7 +410,7 @@ export class PetPage {
   private hintTimer: ReturnType<typeof setTimeout> | undefined;
   protected readonly line = computed<PetLine>(() => {
     const pet = this.petData();
-    return this.hint() ?? (pet ? petLine(pet, this.words(), this.tick()) : { text: '' });
+    return this.hint() ?? (pet ? petLine(pet, this.words(), this.tick(), new Date(), this.support.supporter()) : { text: '' });
   });
   protected readonly meters = computed(() => {
     const pet = this.petData();
@@ -618,6 +637,10 @@ export class PetPage {
   private celebrate(done: PetQuestDto[]): void {
     const treats = done.reduce((sum, q) => sum + n(q.treats), 0);
     this.show('happy', 3000);
+    if (done.some((q) => q.kind === 'DayChest')) {
+      toast.success('Сундук дня открыт!', { description: `Все просьбы выполнены. Угощений: +${treats}.` });
+      return;
+    }
     toast.success('Просьба выполнена!', { description: `Угощений: +${treats}. Питомец благодарит.` });
   }
 

@@ -3,6 +3,7 @@
 
 export interface AuthUser {
   email: string;
+  emailConfirmed: boolean;
   id: string;
   roles: Array<string>;
 }

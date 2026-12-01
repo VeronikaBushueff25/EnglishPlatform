@@ -61,9 +61,10 @@ public sealed class PetTests
     {
         Pet pet = NewPet();
         pet.EnsureQuests(Today);
-        pet.Quests.Count.ShouldBe(3);
+        pet.Quests.Count.ShouldBe(4);
         pet.Quests[0].Kind.ShouldBe(PetActivity.Lesson);
-        pet.Quests[1].Kind.ShouldBeOneOf(PetActivity.Match, PetActivity.Blitz, PetActivity.Scramble);
+        pet.Quests[1].Kind.ShouldBeOneOf(PetActivity.Match, PetActivity.Blitz, PetActivity.Scramble, PetActivity.Listen, PetActivity.Spell);
+        pet.Quests[3].Kind.ShouldBe(PetActivity.DayChest);
         pet.Quests[2].Kind.ShouldBeOneOf(PetActivity.Reading, PetActivity.AddWords, PetActivity.Quiz, PetActivity.MistakesLesson);
 
         PetActivity game = pet.Quests[1].Kind;
@@ -75,6 +76,29 @@ public sealed class PetTests
         pet.EnsureQuests(Today.AddDays(1));
         pet.Quests.ShouldAllBe(q => !q.Done);
         pet.Quests[1].Kind.ShouldNotBe(game);
+    }
+
+    [Fact]
+    public void Day_chest_opens_when_all_requests_are_done()
+    {
+        Pet pet = NewPet();
+        pet.EnsureQuests(Today);
+        PetQuest chest = pet.Quests.Single(q => q.Kind == PetActivity.DayChest);
+        chest.Target.ShouldBe(3);
+
+        pet.OnLessonFinished(10, 10, mistakes: false, Today, Start);
+        pet.Record(pet.Quests[1].Kind, 1, Today, Start);
+        chest.Progress.ShouldBe(2);
+        chest.Done.ShouldBeFalse();
+
+        int treats = pet.Treats;
+        PetQuest last = pet.Quests[2];
+        IReadOnlyList<PetQuest> done = last.Kind == PetActivity.MistakesLesson
+            ? pet.OnLessonFinished(5, 5, mistakes: true, Today, Start).Completed
+            : pet.Record(last.Kind, last.Target, Today, Start);
+        done.Select(q => q.Kind).ShouldContain(PetActivity.DayChest);
+        chest.Done.ShouldBeTrue();
+        pet.Treats.ShouldBeGreaterThanOrEqualTo(Math.Min(Pet.MaxTreats, treats + last.Treats + chest.Treats));
     }
 
     [Fact]

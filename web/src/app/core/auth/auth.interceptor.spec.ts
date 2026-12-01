@@ -11,7 +11,7 @@ function session(token: string, expiresInMs = 15 * 60_000): AuthResponse {
   return {
     accessToken: token,
     accessTokenExpiresAt: new Date(Date.now() + expiresInMs).toISOString(),
-    user: { id: 'u1', email: 'a@b.c', roles: ['user'] },
+    user: { id: 'u1', email: 'a@b.c', roles: ['user'], emailConfirmed: true },
   };
 }
 

@@ -69,7 +69,35 @@ internal static class AuthEndpoints
                 (await service.ResetPasswordAsync(request, ct)).ToHttpResult())
             .WithValidation<ResetPasswordRequest>()
             .WithName("ResetPassword")
+            .WithSummary("Новый пароль по коду из письма")
             .Produces(StatusCodes.Status204NoContent);
+
+        // Для вошедшего пользователя: подтверждение почты и смена пароля.
+        RouteGroupBuilder account = api.MapGroup("/auth")
+            .WithTags("Auth")
+            .RequireAuthorization()
+            .RequireRateLimiting(RateLimitPolicies.Auth);
+
+        account.MapPost("/confirm-email", async (ConfirmEmailRequest request, IAuthService service, CancellationToken ct) =>
+                (await service.ConfirmEmailAsync(request, ct)).ToHttpResult())
+            .WithValidation<ConfirmEmailRequest>()
+            .WithName("ConfirmEmail")
+            .WithSummary("Подтвердить почту кодом из письма")
+            .Produces(StatusCodes.Status204NoContent);
+
+        account.MapPost("/confirm-email/resend", async (IAuthService service, CancellationToken ct) =>
+                (await service.ResendConfirmationAsync(ct)).ToHttpResult())
+            .WithName("ResendConfirmationCode")
+            .WithSummary("Ещё одно письмо с кодом подтверждения (не чаще раза в минуту)")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        account.MapPost("/change-password", async (ChangePasswordRequest request, IAuthService service, HttpContext http, CancellationToken ct) =>
+                ToSessionResult(await service.ChangePasswordAsync(request, ct), http))
+            .WithValidation<ChangePasswordRequest>()
+            .WithName("ChangePassword")
+            .WithSummary("Сменить пароль: остальные устройства выходят, это получает новую сессию")
+            .Produces<AuthResponse>();
     }
 
     private static IResult ToSessionResult(Result<AuthSession> result, HttpContext http)

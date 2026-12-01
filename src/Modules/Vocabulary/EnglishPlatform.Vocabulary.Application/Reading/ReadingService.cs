@@ -7,9 +7,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EnglishPlatform.Vocabulary.Application.Reading;
 
-public sealed record ReadingTextSummaryDto(Guid Id, string Title, CefrLevel Level, string? Topic, int WordCount, string Preview, bool IsPublished);
+/// <summary><c>ReadAt</c> — когда пользователь отметил текст прочитанным (null — ещё не читал).</summary>
+public sealed record ReadingTextSummaryDto(Guid Id, string Title, CefrLevel Level, string? Topic, int WordCount, string Preview, bool IsPublished, DateTimeOffset? ReadAt = null);
 
-public sealed record ReadingTextDto(Guid Id, string Title, CefrLevel Level, string? Topic, string Body, int WordCount, bool IsPublished, DateTimeOffset UpdatedAt);
+public sealed record ReadingTextDto(Guid Id, string Title, CefrLevel Level, string? Topic, string Body, int WordCount, bool IsPublished, DateTimeOffset UpdatedAt, DateTimeOffset? ReadAt = null);
+
+/// <summary>Отметка «прочитано»: <c>FirstTime</c> — отмечен только что (питомец благодарит один раз).</summary>
+public sealed record ReadingTextReadDto(DateTimeOffset ReadAt, bool FirstTime);
 
 public sealed record SaveReadingTextRequest(
     [property: Required, MaxLength(ReadingText.MaxTitleLength)] string Title,
@@ -48,13 +52,66 @@ public sealed class ReadingService(IVocabularyDb db, ICurrentUser currentUser, T
         long total = await query.LongCountAsync(cancellationToken);
         List<ReadingText> items = await query.OrderBy(t => t.Level).ThenBy(t => t.Title)
             .Skip(page.Skip).Take(page.SafePageSize).ToListAsync(cancellationToken);
-        return new PagedResult<ReadingTextSummaryDto>(items.Select(Summary).ToList(), page.SafePage, page.SafePageSize, total);
+        Guid userId = currentUser.UserId;
+        List<Guid> ids = items.Select(t => t.Id).ToList();
+        Dictionary<Guid, DateTimeOffset> reads = await db.ReadingTextReads.AsNoTracking()
+            .Where(r => r.UserId == userId && ids.Contains(r.ReadingTextId))
+            .ToDictionaryAsync(r => r.ReadingTextId, r => r.ReadAt, cancellationToken);
+        return new PagedResult<ReadingTextSummaryDto>(
+            items.Select(t => Summary(t) with { ReadAt = reads.TryGetValue(t.Id, out DateTimeOffset at) ? at : null }).ToList(),
+            page.SafePage,
+            page.SafePageSize,
+            total);
     }
 
-    public async Task<Result<ReadingTextDto>> GetAsync(Guid id, bool allowHidden, CancellationToken cancellationToken) =>
-        await db.ReadingTexts.AsNoTracking().SingleOrDefaultAsync(t => t.Id == id && (allowHidden || t.IsPublished), cancellationToken) is { } text
-            ? ToDto(text)
-            : ReadingErrors.TextNotFound;
+    public async Task<Result<ReadingTextDto>> GetAsync(Guid id, bool allowHidden, CancellationToken cancellationToken)
+    {
+        ReadingText? text = await db.ReadingTexts.AsNoTracking().SingleOrDefaultAsync(t => t.Id == id && (allowHidden || t.IsPublished), cancellationToken);
+        if (text is null)
+        {
+            return ReadingErrors.TextNotFound;
+        }
+
+        Guid userId = currentUser.UserId;
+        DateTimeOffset? readAt = await db.ReadingTextReads.AsNoTracking()
+            .Where(r => r.UserId == userId && r.ReadingTextId == id)
+            .Select(r => (DateTimeOffset?)r.ReadAt)
+            .SingleOrDefaultAsync(cancellationToken);
+        return ToDto(text) with { ReadAt = readAt };
+    }
+
+    /// <summary>Отметить опубликованный текст прочитанным. Повторная отметка не меняет время первой.</summary>
+    public async Task<Result<ReadingTextReadDto>> MarkReadAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (!await db.ReadingTexts.AnyAsync(t => t.Id == id && t.IsPublished, cancellationToken))
+        {
+            return ReadingErrors.TextNotFound;
+        }
+
+        Guid userId = currentUser.UserId;
+        ReadingTextRead? existing = await db.ReadingTextReads.AsNoTracking()
+            .SingleOrDefaultAsync(r => r.UserId == userId && r.ReadingTextId == id, cancellationToken);
+        if (existing is not null)
+        {
+            return new ReadingTextReadDto(existing.ReadAt, FirstTime: false);
+        }
+
+        // PostgreSQL хранит время с точностью до микросекунды — отдаём то же, что потом прочитаем из базы.
+        DateTimeOffset now = time.GetUtcNow();
+        var read = new ReadingTextRead(userId, id, now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond)));
+        db.ReadingTextReads.Add(read);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Двойное нажатие: отметку уже сохранил параллельный запрос.
+            return new ReadingTextReadDto(read.ReadAt, FirstTime: false);
+        }
+
+        return new ReadingTextReadDto(read.ReadAt, FirstTime: true);
+    }
 
     public async Task<ReadingTextDto> CreateAsync(SaveReadingTextRequest request, CancellationToken cancellationToken)
     {

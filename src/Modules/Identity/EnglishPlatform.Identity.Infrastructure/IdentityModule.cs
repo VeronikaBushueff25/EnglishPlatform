@@ -2,6 +2,7 @@ using EnglishPlatform.BuildingBlocks.Infrastructure.Modules;
 using EnglishPlatform.BuildingBlocks.Infrastructure.Persistence;
 using EnglishPlatform.BuildingBlocks.Security;
 using EnglishPlatform.Identity.Application;
+using EnglishPlatform.Identity.Infrastructure.Email;
 using EnglishPlatform.Identity.Infrastructure.Endpoints;
 using EnglishPlatform.Identity.Infrastructure.Persistence;
 using EnglishPlatform.Identity.Infrastructure.Services;
@@ -72,7 +73,19 @@ public sealed class IdentityModule : IModule
         services.AddSingleton<TokenIssuer>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAdminUserService, AdminUserService>();
-        services.AddScoped<IAuthEmailSender, LoggingEmailSender>();
+        // Почта: SMTP, если задан Email:Host, иначе письма пишутся в лог (разработка, тесты).
+        services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.Section));
+        if (!string.IsNullOrWhiteSpace(configuration[$"{EmailOptions.Section}:Host"]))
+        {
+            services.AddSingleton<IMailTransport, SmtpMailTransport>();
+        }
+        else
+        {
+            services.AddSingleton<IMailTransport, LoggingMailTransport>();
+        }
+
+        services.AddScoped<IAuthEmailSender, AuthEmailSender>();
+        services.AddScoped<EmailCodes>();
         services.AddScoped<IModuleInitializer, IdentityInitializer>();
     }
 

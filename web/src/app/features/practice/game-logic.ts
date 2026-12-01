@@ -70,3 +70,38 @@ export function bestScore(key: string, score: number, lowerIsBetter = false): { 
   }
   return { best: record ? score : best!, record };
 }
+
+export interface ChoiceRound {
+  word: PracticeWordDto;
+  options: string[];
+  answer: string;
+}
+
+/** «На слух»: слово и четыре варианта перевода (верный + переводы других слов, без повторов). */
+export function choiceRounds(words: readonly PracticeWordDto[], count: number, random: () => number = Math.random): ChoiceRound[] {
+  const usable = words.filter((w) => mainTranslation(w));
+  return shuffle(usable, random)
+    .slice(0, count)
+    .map((word) => {
+      const answer = mainTranslation(word);
+      const others = [...new Set(usable.map(mainTranslation).filter((t) => t !== answer))];
+      return { word, answer, options: shuffle([answer, ...shuffle(others, random).slice(0, 3)], random) };
+    });
+}
+
+/** Сравнение написанного: регистр, лишние пробелы и вид апострофа не важны. */
+export function sameSpelling(typed: string, target: string): boolean {
+  const norm = (s: string) => s.trim().toLowerCase().replace(/[’‘`]/g, "'").replace(/\s+/g, ' ');
+  return norm(typed) !== '' && norm(typed) === norm(target);
+}
+
+/** Маска слова с подсказкой: открыто <c>revealed</c> первых букв, пробелы и дефисы видны всегда — «br_ak t__ ice». */
+export function spellingMask(target: string, revealed: number): string {
+  let shown = 0;
+  return [...target]
+    .map((ch) => {
+      if (!/[a-z]/i.test(ch)) return ch;
+      return shown++ < revealed ? ch : '_';
+    })
+    .join('');
+}

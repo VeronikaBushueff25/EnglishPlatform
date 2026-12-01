@@ -14,6 +14,7 @@ import { StatsSummaryDto } from '../../core/api/models/stats-summary-dto';
 import { ErrorAlert } from '../../shared/error-alert';
 import { formatDuration, pluralRu } from '../learn/learn-format';
 import { SKILL_LABELS, levelPercent } from '../placement/placement-labels';
+import { LevelForecast } from './level-forecast';
 import { StatsChart } from './stats-chart';
 
 export interface VocabularySegment {
@@ -39,7 +40,7 @@ export function vocabularySegments(s: Pick<StatsSummaryDto, 'notStarted' | 'lear
 /** Статистика (/stats): серия дней, неделя в цифрах, путь слов «учу → узнаю → использую», ответы за месяц, уровни, слабые места. */
 @Component({
   selector: 'app-stats',
-  imports: [DatePipe, RouterLink, NgIcon, ErrorAlert, StatsChart, HlmButtonImports, HlmCardImports, HlmSpinnerImports],
+  imports: [DatePipe, RouterLink, NgIcon, ErrorAlert, LevelForecast, StatsChart, HlmButtonImports, HlmCardImports, HlmSpinnerImports],
   providers: [provideIcons({ lucideBookMarked, lucideFlame, lucideGauge, lucidePlay })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
@@ -59,6 +60,7 @@ export function vocabularySegments(s: Pick<StatsSummaryDto, 'notStarted' | 'lear
   template: `
     <div class="flex flex-col gap-4">
       <h1 class="text-2xl font-semibold tracking-tight">Статистика</h1>
+      <app-level-forecast />
 
       @if (summary.error()) {
         <app-error-alert message="Не удалось загрузить статистику." />

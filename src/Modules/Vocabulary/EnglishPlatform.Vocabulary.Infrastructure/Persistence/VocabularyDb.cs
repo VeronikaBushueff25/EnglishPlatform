@@ -21,6 +21,8 @@ public sealed class VocabularyDb(DbContextOptions<VocabularyDb> options) : Modul
     public DbSet<DictionaryCacheEntry> DictionaryCache => Set<DictionaryCacheEntry>();
 
     public DbSet<ReadingText> ReadingTexts => Set<ReadingText>();
+
+    public DbSet<ReadingTextRead> ReadingTextReads => Set<ReadingTextRead>();
 }
 
 internal sealed class ReadingTextConfiguration : IEntityTypeConfiguration<ReadingText>
@@ -34,6 +36,16 @@ internal sealed class ReadingTextConfiguration : IEntityTypeConfiguration<Readin
         text.Property(t => t.Topic).HasMaxLength(ReadingText.MaxTopicLength);
         text.Property(t => t.Level).HasConversion<string>().HasMaxLength(2);
         text.HasIndex(t => new { t.IsPublished, t.Level });
+    }
+}
+
+internal sealed class ReadingTextReadConfiguration : IEntityTypeConfiguration<ReadingTextRead>
+{
+    public void Configure(EntityTypeBuilder<ReadingTextRead> read)
+    {
+        read.ToTable("reading_text_reads");
+        read.HasKey(r => new { r.UserId, r.ReadingTextId });
+        read.HasOne<ReadingText>().WithMany().HasForeignKey(r => r.ReadingTextId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

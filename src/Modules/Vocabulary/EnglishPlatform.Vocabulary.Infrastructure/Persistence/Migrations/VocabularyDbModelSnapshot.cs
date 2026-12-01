@@ -228,6 +228,29 @@ namespace EnglishPlatform.Vocabulary.Infrastructure.Persistence.Migrations
                     b.ToTable("reading_texts", "vocabulary");
                 });
 
+            modelBuilder.Entity("EnglishPlatform.Vocabulary.Domain.ReadingTextRead", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("ReadingTextId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reading_text_id");
+
+                    b.Property<DateTimeOffset>("ReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at");
+
+                    b.HasKey("UserId", "ReadingTextId")
+                        .HasName("pk_reading_text_reads");
+
+                    b.HasIndex("ReadingTextId")
+                        .HasDatabaseName("ix_reading_text_reads_reading_text_id");
+
+                    b.ToTable("reading_text_reads", "vocabulary");
+                });
+
             modelBuilder.Entity("EnglishPlatform.Vocabulary.Domain.UserWord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -390,6 +413,16 @@ namespace EnglishPlatform.Vocabulary.Infrastructure.Persistence.Migrations
                     b.Navigation("Examples");
 
                     b.Navigation("Translations");
+                });
+
+            modelBuilder.Entity("EnglishPlatform.Vocabulary.Domain.ReadingTextRead", b =>
+                {
+                    b.HasOne("EnglishPlatform.Vocabulary.Domain.ReadingText", null)
+                        .WithMany()
+                        .HasForeignKey("ReadingTextId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_reading_text_reads_reading_texts_reading_text_id");
                 });
 #pragma warning restore 612, 618
         }

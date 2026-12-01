@@ -12,7 +12,7 @@ import { getSupportInfo } from '../../core/api/fn/support/get-support-info';
 import { SupportInfoDto } from '../../core/api/models/support-info-dto';
 import { AuthService } from '../../core/auth/auth.service';
 import { problemMessage } from '../../core/http/problem';
-import { SUPPORTER_KEY } from '../../shared/support-invite';
+import { SupportStatus } from '../../shared/support-status';
 import { PetMood, toSpecies } from '../pet/pet-art';
 import { PetStore, n, stageOf } from '../pet/pet-store';
 import { PetView } from '../pet/pet-view';
@@ -132,6 +132,7 @@ export class SupportPage {
   private readonly api = inject(Api);
   protected readonly auth = inject(AuthService);
   private readonly petStore = inject(PetStore);
+  private readonly support = inject(SupportStatus);
 
   protected readonly info = signal<SupportInfoDto | null>(null);
   protected readonly thanked = signal(false);
@@ -162,7 +163,8 @@ export class SupportPage {
       void this.petStore.load();
       this.api.invoke(getMe).then(
         (me) => {
-          if (me.supporter) this.remember();
+          this.support.set(!!me.supporter);
+          if (me.supporter) this.thanked.set(true);
         },
         () => undefined,
       );
@@ -177,7 +179,8 @@ export class SupportPage {
     this.busy.set(true);
     try {
       await this.api.invoke(markSupporter);
-      this.remember();
+      this.support.set(true);
+      this.thanked.set(true);
       await this.petStore.load(true);
       toast.success('Спасибо огромное!', { description: 'Питомцу открыто сердечко — наденьте его в гардеробе.' });
     } catch (e) {
@@ -202,12 +205,4 @@ export class SupportPage {
     }
   }
 
-  private remember(): void {
-    this.thanked.set(true);
-    try {
-      localStorage.setItem(SUPPORTER_KEY, '1');
-    } catch {
-      // приглашения просто продолжат показываться
-    }
-  }
 }

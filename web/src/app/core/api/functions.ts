@@ -13,6 +13,12 @@ export type { ForgotPassword$Params as ForgotPassword$Params } from './fn/auth/f
 export { forgotPassword as forgotPassword } from './fn/auth/forgot-password';
 export type { ResetPassword$Params as ResetPassword$Params } from './fn/auth/reset-password';
 export { resetPassword as resetPassword } from './fn/auth/reset-password';
+export type { ConfirmEmail$Params as ConfirmEmail$Params } from './fn/auth/confirm-email';
+export { confirmEmail as confirmEmail } from './fn/auth/confirm-email';
+export type { ResendConfirmationCode$Params as ResendConfirmationCode$Params } from './fn/auth/resend-confirmation-code';
+export { resendConfirmationCode as resendConfirmationCode } from './fn/auth/resend-confirmation-code';
+export type { ChangePassword$Params as ChangePassword$Params } from './fn/auth/change-password';
+export { changePassword as changePassword } from './fn/auth/change-password';
 export type { AdminListUsers$Params as AdminListUsers$Params } from './fn/admin-users/admin-list-users';
 export { adminListUsers as adminListUsers } from './fn/admin-users/admin-list-users';
 export type { AdminSetUserRole$Params as AdminSetUserRole$Params } from './fn/admin-users/admin-set-user-role';
@@ -123,6 +129,8 @@ export type { ListReadingTexts$Params as ListReadingTexts$Params } from './fn/re
 export { listReadingTexts as listReadingTexts } from './fn/reading/list-reading-texts';
 export type { GetReadingText$Params as GetReadingText$Params } from './fn/reading/get-reading-text';
 export { getReadingText as getReadingText } from './fn/reading/get-reading-text';
+export type { MarkReadingTextRead$Params as MarkReadingTextRead$Params } from './fn/reading/mark-reading-text-read';
+export { markReadingTextRead as markReadingTextRead } from './fn/reading/mark-reading-text-read';
 export type { AdminListReadingTexts$Params as AdminListReadingTexts$Params } from './fn/admin-reading/admin-list-reading-texts';
 export { adminListReadingTexts as adminListReadingTexts } from './fn/admin-reading/admin-list-reading-texts';
 export type { AdminCreateReadingText$Params as AdminCreateReadingText$Params } from './fn/admin-reading/admin-create-reading-text';

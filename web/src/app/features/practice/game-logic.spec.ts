@@ -1,6 +1,6 @@
 import { PracticeWordDto } from '../../core/api/models/practice-word-dto';
 import { baseForms, paragraphsOf, phrase, tokenize } from '../reading/tokens';
-import { blitzRounds, mainTranslation, scrambleCandidates, scrambled, shuffle } from './game-logic';
+import { blitzRounds, choiceRounds, mainTranslation, sameSpelling, scrambleCandidates, scrambled, shuffle, spellingMask } from './game-logic';
 
 const word = (text: string, ...translations: string[]): PracticeWordDto => ({ id: text, text, translations, transcription: null, type: 'Word' });
 
@@ -57,5 +57,27 @@ describe('reading tokens', () => {
     expect(baseForms('studies')).toContain('study');
     expect(baseForms('making')).toContain('make');
     expect(baseForms('glass')).toEqual(['glass']);
+  });
+  it('listening rounds have four different options with the right one among them', () => {
+    const words = ['cat', 'dog', 'house', 'tree', 'river'].map((w, i) => word(w, ['кот', 'собака', 'дом', 'дерево', 'река'][i]));
+    const rounds = choiceRounds(words, 3, seq(0.3, 0.7, 0.1, 0.9));
+    expect(rounds.length).toBe(3);
+    for (const r of rounds) {
+      expect(r.options.length).toBe(4);
+      expect(new Set(r.options).size).toBe(4);
+      expect(r.options).toContain(r.answer);
+      expect(r.answer).toBe(mainTranslation(r.word));
+    }
+  });
+
+  it('spelling ignores case, spaces and apostrophe style', () => {
+    expect(sameSpelling('  Don’t   give up ', "don't give up")).toBe(true);
+    expect(sameSpelling('', 'cat')).toBe(false);
+    expect(sameSpelling('cats', 'cat')).toBe(false);
+  });
+
+  it('spelling mask keeps spaces and opens the first letters', () => {
+    expect(spellingMask('break the ice', 2)).toBe('br___ ___ ___');
+    expect(spellingMask('well-known', 0)).toBe('____-_____');
   });
 });

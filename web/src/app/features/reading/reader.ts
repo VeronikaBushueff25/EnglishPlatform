@@ -1,10 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCheck, lucideChevronsRight, lucidePause, lucideVolume2, lucideX } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { Api } from '../../core/api/api';
 import { listMyWordTexts } from '../../core/api/fn/my-words/list-my-word-texts';
+import { markReadingTextRead } from '../../core/api/fn/reading/mark-reading-text-read';
+import { problemMessage } from '../../core/http/problem';
 import { Pronunciation } from '../../shared/pronunciation';
 import { WordLookup } from '../../shared/word-lookup';
 import { PetStore } from '../pet/pet-store';
@@ -23,7 +26,7 @@ interface Selection {
  */
 @Component({
   selector: 'app-reader',
-  imports: [NgIcon, WordLookup, HlmButtonImports],
+  imports: [DatePipe, NgIcon, WordLookup, HlmButtonImports],
   providers: [provideIcons({ lucideCheck, lucideChevronsRight, lucidePause, lucideVolume2, lucideX })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
@@ -80,10 +83,15 @@ interface Selection {
 
       <!-- Дочитал — питомец благодарит: просьба «почитай мне», кресло в комнате. -->
       <div class="flex flex-wrap items-center gap-3 border-t pt-4">
-        @if (finished()) {
-          <p class="text-success flex items-center gap-1.5 text-sm font-medium"><ng-icon name="lucideCheck" /> Текст прочитан</p>
+        @if (readAt(); as at) {
+          <p class="text-success flex items-center gap-1.5 text-sm font-medium">
+            <ng-icon name="lucideCheck" /> Текст прочитан
+            @if (at !== 'now') {
+              <span class="text-muted-foreground font-normal">· {{ at | date: 'dd.MM.yyyy' }}</span>
+            }
+          </p>
         } @else {
-          <button hlmBtn variant="outline" type="button" (click)="markRead()"><ng-icon name="lucideCheck" /> Я дочитал(а)</button>
+          <button hlmBtn variant="outline" type="button" [disabled]="saving()" (click)="markRead()"><ng-icon name="lucideCheck" /> Я дочитал(а)</button>
           <p class="text-muted-foreground text-sm">Отметьте — питомец тоже любит, когда ему читают.</p>
         }
       </div>
@@ -113,10 +121,16 @@ interface Selection {
 export class Reader {
   private readonly api = inject(Api);
   private readonly petStore = inject(PetStore);
-  protected readonly finished = signal(false);
   protected readonly pronunciation = inject(Pronunciation);
 
   readonly body = input.required<string>();
+  /** Текст из библиотеки: отметка «прочитано» сохраняется на сервере. Свой текст — без id, отметка только на этот раз. */
+  readonly textId = input<string | null>(null);
+  /** Когда текст уже отмечен прочитанным (с сервера). */
+  readonly readAtInput = input<string | null>(null, { alias: 'readAt' });
+  /** Дата отметки; 'now' — свой текст, отмеченный только что. */
+  protected readonly readAt = linkedSignal<string | null>(() => this.readAtInput());
+  protected readonly saving = signal(false);
 
   protected readonly paragraphs = computed<Token[][]>(() => paragraphsOf(this.body()).map(tokenize));
   protected readonly selection = signal<Selection | null>(null);
@@ -134,7 +148,25 @@ export class Reader {
   });
 
   protected async markRead(): Promise<void> {
-    this.finished.set(true);
+    const id = this.textId();
+    let firstTime = true;
+    if (id) {
+      this.saving.set(true);
+      try {
+        const result = await this.api.invoke(markReadingTextRead, { id });
+        this.readAt.set(result.readAt);
+        firstTime = result.firstTime;
+      } catch (e) {
+        toast.error(problemMessage(e, 'Не удалось сохранить отметку. Попробуйте ещё раз.'));
+        return;
+      } finally {
+        this.saving.set(false);
+      }
+    } else {
+      this.readAt.set('now');
+    }
+    // Питомец благодарит только за первое прочтение текста.
+    if (!firstTime) return;
     const done = await this.petStore.record('Reading');
     if (done.length > 0) toast.success('Питомец благодарит за текст!', { description: 'Просьба выполнена — угощения уже у него.' });
   }

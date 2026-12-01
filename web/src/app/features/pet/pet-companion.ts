@@ -10,6 +10,7 @@ import { getPracticeWords } from '../../core/api/fn/practice/get-practice-words'
 import { Pronunciation } from '../../shared/pronunciation';
 import { PetLine, PetStore, PetWord, baseMood, n, petLine, stageOf } from './pet-store';
 import { PetView } from './pet-view';
+import { SupportStatus } from '../../shared/support-status';
 
 const WALK_SPEED = 70; // px/с
 
@@ -71,6 +72,7 @@ const WALK_SPEED = 70; // px/с
 })
 export class PetCompanion {
   protected readonly store = inject(PetStore);
+  private readonly support = inject(SupportStatus);
   private readonly api = inject(Api);
   private readonly pronunciation = inject(Pronunciation);
   private readonly words = signal<PetWord[]>([]);
@@ -144,7 +146,8 @@ export class PetCompanion {
       untracked(() => {
         const treats = done.reduce((sum, q) => sum + n(q.treats), 0);
         this.react('happy', 3000);
-        this.say({ text: `Спасибо! Просьба выполнена — угощений: +${treats}.`, home: true }, 7000);
+        const chest = done.some((q) => q.kind === 'DayChest');
+        this.say({ text: chest ? `Ура, сундук дня открыт! Угощений: +${treats}.` : `Спасибо! Просьба выполнена — угощений: +${treats}.`, home: true }, 7000);
         this.store.completed.set([]);
       });
     });
@@ -180,7 +183,7 @@ export class PetCompanion {
     if (!pet) return;
     this.tick++;
     void this.store.pat().catch(() => undefined);
-    this.say({ ...petLine(pet, this.words(), this.tick), home: true }, 7000);
+    this.say({ ...petLine(pet, this.words(), this.tick, new Date(), this.support.supporter()), home: true }, 7000);
   }
 
   private maxX(): number {
@@ -228,7 +231,7 @@ export class PetCompanion {
         const pet = this.store.pet();
         if (pet && this.visible() && !this.inLesson() && !this.bubble() && pet.mood !== 'Away') {
           this.tick++;
-          this.say(petLine(pet, this.words(), this.tick), 9000);
+          this.say(petLine(pet, this.words(), this.tick, new Date(), this.support.supporter()), 9000);
         }
         this.remind(150_000 + Math.random() * 150_000);
       }, delay),

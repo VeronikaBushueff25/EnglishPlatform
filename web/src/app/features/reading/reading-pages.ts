@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, resource, 
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideBookOpenText, lucideClipboardPaste, lucideClock } from '@ng-icons/lucide';
+import { lucideArrowLeft, lucideBookOpenText, lucideCircleCheck, lucideClipboardPaste, lucideClock } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
@@ -27,7 +27,7 @@ export function readingMinutes(words: number): number {
 @Component({
   selector: 'app-reading-list',
   imports: [RouterLink, NgIcon, ErrorAlert, HlmBadgeImports, HlmButtonImports, HlmCardImports, HlmSpinnerImports],
-  providers: [provideIcons({ lucideBookOpenText, lucideClipboardPaste, lucideClock })],
+  providers: [provideIcons({ lucideBookOpenText, lucideCircleCheck, lucideClipboardPaste, lucideClock })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex flex-col gap-4">
@@ -59,7 +59,10 @@ export function readingMinutes(words: number): number {
                 @if (t.topic) {
                   <span class="text-muted-foreground text-xs">{{ t.topic }}</span>
                 }
-                <span class="text-muted-foreground ms-auto flex items-center gap-1 text-xs"><ng-icon name="lucideClock" /> {{ minutes(+t.wordCount) }} мин</span>
+                @if (t.readAt) {
+                  <span class="text-success ms-auto flex items-center gap-1 text-xs font-medium"><ng-icon name="lucideCircleCheck" /> Прочитан</span>
+                }
+                <span class="text-muted-foreground flex items-center gap-1 text-xs" [class.ms-auto]="!t.readAt"><ng-icon name="lucideClock" /> {{ minutes(+t.wordCount) }} мин</span>
               </div>
               <p class="px-5 text-lg font-semibold" lang="en">{{ t.title }}</p>
               <p class="text-muted-foreground line-clamp-2 px-5 text-sm" lang="en">{{ t.preview }}</p>
@@ -110,7 +113,7 @@ export class ReadingList {
           </div>
           <h1 class="text-2xl font-semibold tracking-tight" lang="en">{{ t.title }}</h1>
         </header>
-        <app-reader [body]="t.body" />
+        <app-reader [body]="t.body" [textId]="t.id" [readAt]="t.readAt ?? null" />
       } @else {
         <div class="text-muted-foreground flex items-center gap-2"><hlm-spinner aria-label="Загрузка" /> Загружаем…</div>
       }

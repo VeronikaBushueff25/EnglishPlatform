@@ -26,14 +26,31 @@ public sealed record ForgotPasswordRequest(
     [property: MaxLength(256)]
     string Email);
 
+/// <summary>Новый пароль по коду из письма «Восстановление пароля».</summary>
 public sealed record ResetPasswordRequest(
     [property: Required(ErrorMessage = "Укажите email")]
     [property: EmailAddress(ErrorMessage = "Некорректный email")]
     [property: MaxLength(256)]
     string Email,
-    [property: Required(ErrorMessage = "Нет кода сброса")]
-    [property: MaxLength(2048)]
-    string Token,
+    [property: Required(ErrorMessage = "Введите код из письма")]
+    [property: RegularExpression(@"^\s*\d{6}\s*$", ErrorMessage = "Код — 6 цифр из письма")]
+    string Code,
+    [property: Required(ErrorMessage = "Укажите новый пароль")]
+    [property: MinLength(8, ErrorMessage = "Пароль не короче 8 символов")]
+    [property: MaxLength(128)]
+    string NewPassword);
+
+/// <summary>Код подтверждения почты из письма после регистрации.</summary>
+public sealed record ConfirmEmailRequest(
+    [property: Required(ErrorMessage = "Введите код из письма")]
+    [property: RegularExpression(@"^\s*\d{6}\s*$", ErrorMessage = "Код — 6 цифр из письма")]
+    string Code);
+
+/// <summary>Смена пароля, когда старый известен.</summary>
+public sealed record ChangePasswordRequest(
+    [property: Required(ErrorMessage = "Укажите текущий пароль")]
+    [property: MaxLength(128)]
+    string CurrentPassword,
     [property: Required(ErrorMessage = "Укажите новый пароль")]
     [property: MinLength(8, ErrorMessage = "Пароль не короче 8 символов")]
     [property: MaxLength(128)]
@@ -42,7 +59,8 @@ public sealed record ResetPasswordRequest(
 /// <summary>Ответ входа и обновления. Refresh-токен сюда не попадает: он уходит в httpOnly cookie.</summary>
 public sealed record AuthResponse(string AccessToken, DateTimeOffset AccessTokenExpiresAt, AuthUser User);
 
-public sealed record AuthUser(Guid Id, string Email, IReadOnlyCollection<string> Roles);
+/// <summary><c>EmailConfirmed</c> — адрес подтверждён кодом из письма.</summary>
+public sealed record AuthUser(Guid Id, string Email, IReadOnlyCollection<string> Roles, bool EmailConfirmed);
 
 /// <summary>Результат входа для эндпоинта: ответ клиенту и refresh-токен для cookie.</summary>
 public sealed record AuthSession(AuthResponse Response, string RefreshToken, DateTimeOffset RefreshTokenExpiresAt);

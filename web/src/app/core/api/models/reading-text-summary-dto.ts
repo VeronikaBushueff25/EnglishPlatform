@@ -7,6 +7,7 @@ export interface ReadingTextSummaryDto {
   isPublished: boolean;
   level: CefrLevel;
   preview: string;
+  readAt?: (string | null);
   title: string;
   topic: (string | null);
   wordCount: (number | string);

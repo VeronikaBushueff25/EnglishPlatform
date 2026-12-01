@@ -186,6 +186,7 @@
         "tags": [
           "Auth"
         ],
+        "summary": "Новый пароль по коду из письма",
         "operationId": "ResetPassword",
         "requestBody": {
           "content": {
@@ -210,6 +211,105 @@
           },
           "204": {
             "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/confirm-email": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Подтвердить почту кодом из письма",
+        "operationId": "ConfirmEmail",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/confirm-email/resend": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Ещё одно письмо с кодом подтверждения (не чаще раза в минуту)",
+        "operationId": "ResendConfirmationCode",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/change-password": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Сменить пароль: остальные устройства выходят, это получает новую сессию",
+        "operationId": "ChangePassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2219,6 +2319,48 @@
         }
       }
     },
+    "/api/v1/reading/texts/{id}/read": {
+      "post": {
+        "tags": [
+          "Reading"
+        ],
+        "summary": "Отметить текст прочитанным (сохраняется; повторная отметка не меняет время)",
+        "operationId": "MarkReadingTextRead",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingTextReadDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/reading-texts": {
       "get": {
         "tags": [
@@ -3623,7 +3765,8 @@
         "required": [
           "id",
           "email",
-          "roles"
+          "roles",
+          "emailConfirmed"
         ],
         "type": "object",
         "properties": {
@@ -3639,6 +3782,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "emailConfirmed": {
+            "type": "boolean"
           }
         }
       },
@@ -3799,6 +3945,36 @@
           "C2",
           null
         ]
+      },
+      "ChangePasswordRequest": {
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ],
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "newPassword": {
+            "maxLength": 128,
+            "minLength": 8,
+            "type": "string"
+          }
+        }
+      },
+      "ConfirmEmailRequest": {
+        "required": [
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "pattern": "^\\s*\\d{6}\\s*$",
+            "type": "string"
+          }
+        }
       },
       "CoreImportStatusDto": {
         "required": [
@@ -5161,7 +5337,10 @@
           "Scramble",
           "Reading",
           "AddWords",
-          "Quiz"
+          "Quiz",
+          "Listen",
+          "Spell",
+          "DayChest"
         ]
       },
       "PetActivityRequest": {
@@ -5870,6 +6049,29 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "readAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "ReadingTextReadDto": {
+        "required": [
+          "readAt",
+          "firstTime"
+        ],
+        "type": "object",
+        "properties": {
+          "readAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "firstTime": {
+            "type": "boolean"
           }
         }
       },
@@ -5914,6 +6116,13 @@
           },
           "isPublished": {
             "type": "boolean"
+          },
+          "readAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -5938,7 +6147,7 @@
       "ResetPasswordRequest": {
         "required": [
           "email",
-          "token",
+          "code",
           "newPassword"
         ],
         "type": "object",
@@ -5947,8 +6156,8 @@
             "maxLength": 256,
             "type": "string"
           },
-          "token": {
-            "maxLength": 2048,
+          "code": {
+            "pattern": "^\\s*\\d{6}\\s*$",
             "type": "string"
           },
           "newPassword": {

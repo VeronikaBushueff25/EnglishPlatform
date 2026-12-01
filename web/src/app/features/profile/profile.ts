@@ -32,11 +32,12 @@ import { Appearance } from '../../shared/appearance';
 import { ErrorAlert } from '../../shared/error-alert';
 import { I18n } from '../../core/i18n/i18n';
 import { SupportInvite } from '../../shared/support-invite';
+import { AccountSecurity } from './account-security';
 import { GOAL_LABELS, LANGUAGE_LABELS, PLAN_LABELS, allTimeZones, browserTimeZone } from './profile-labels';
 
 @Component({
   selector: 'app-profile',
-  imports: [SupportInvite, 
+  imports: [SupportInvite, AccountSecurity,
     Appearance,
     ReactiveFormsModule,
     NgIcon,

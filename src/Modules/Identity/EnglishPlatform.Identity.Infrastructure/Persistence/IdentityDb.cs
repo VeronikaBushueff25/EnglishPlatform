@@ -18,6 +18,8 @@ public sealed class IdentityDb(DbContextOptions<IdentityDb> options)
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
+    public DbSet<EmailCode> EmailCodes => Set<EmailCode>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -40,6 +42,17 @@ public sealed class IdentityDb(DbContextOptions<IdentityDb> options)
             token.HasIndex(t => t.TokenHash).IsUnique();
             token.HasIndex(t => new { t.UserId, t.ExpiresAt });
             token.HasOne<AppUser>().WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<EmailCode>(code =>
+        {
+            code.ToTable("email_codes");
+            code.HasKey(c => c.Id);
+            code.Property(c => c.Id).ValueGeneratedNever();
+            code.Property(c => c.Purpose).HasConversion<string>().HasMaxLength(32);
+            code.Property(c => c.CodeHash).HasMaxLength(64).IsRequired();
+            code.HasIndex(c => new { c.UserId, c.Purpose, c.CreatedAt });
+            code.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 

@@ -29,10 +29,15 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/forgot-password/forgot-password').then((m) => m.ForgotPassword),
   },
   {
-    // Ссылка из письма: /reset-password?email=...&token=...
+    // Старые письма со ссылкой: теперь пароль меняется по коду — ведём на восстановление.
     path: 'reset-password',
-    title: 'Новый пароль',
-    loadComponent: () => import('./features/auth/reset-password/reset-password').then((m) => m.ResetPassword),
+    redirectTo: 'forgot-password',
+  },
+  {
+    path: 'confirm-email',
+    title: 'Подтверждение почты',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/auth/confirm-email/confirm-email').then((m) => m.ConfirmEmail),
   },
   {
     path: 'pet',
@@ -71,6 +76,8 @@ export const routes: Routes = [
       { path: 'match', title: 'Пары', loadComponent: () => import('./features/practice/games').then((m) => m.MatchGame) },
       { path: 'blitz', title: 'Блиц', loadComponent: () => import('./features/practice/games').then((m) => m.BlitzGame) },
       { path: 'scramble', title: 'Собери слово', loadComponent: () => import('./features/practice/games').then((m) => m.ScrambleGame) },
+      { path: 'listen', title: 'На слух', loadComponent: () => import('./features/practice/games-extra').then((m) => m.ListenGame) },
+      { path: 'spell', title: 'Напиши слово', loadComponent: () => import('./features/practice/games-extra').then((m) => m.SpellGame) },
     ],
   },
   {
