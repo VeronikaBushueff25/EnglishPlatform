@@ -1690,6 +1690,29 @@
         }
       }
     },
+    "/api/v1/my-words/export": {
+      "get": {
+        "tags": [
+          "My words"
+        ],
+        "summary": "Скачать свои слова: format=csv — для импорта в Owlish, format=xlsx — таблица Excel для просмотра",
+        "operationId": "ExportMyWords",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/my-words/import": {
       "post": {
         "tags": [

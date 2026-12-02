@@ -19,6 +19,7 @@ import { WordLookup, looksEnglish } from '../../shared/word-lookup';
 import { STAGES, stageOf } from '../../shared/word-progress';
 import { listMyWordProgress } from '../../core/api/fn/my-words/list-my-word-progress';
 import { BulkBar, BulkChange, STAGE_OPTIONS } from './bulk-bar';
+import { ExportWords } from './export-words';
 import { EMPTY_FILTER, LexemeFilterValue, LexemeFilters, filterQuery } from './lexeme-filters';
 import { LEXEME_TYPE_LABELS, formatTranscription, fromBase, plural } from './vocabulary-labels';
 
@@ -43,6 +44,7 @@ type Tab = 'mine' | 'base';
     HlmCardImports,
     HlmSpinnerImports,
     BulkBar,
+    ExportWords,
   ],
   providers: [provideIcons({ lucideCheck, lucideFileUp, lucideListChecks, lucidePlus, lucideWandSparkles })],
   templateUrl: './dictionary.html',

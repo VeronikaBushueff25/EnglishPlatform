@@ -81,7 +81,7 @@ import { PetView } from '../pet/pet-view';
               <a [href]="i.cloudTipsUrl" target="_blank" rel="noopener" (click)="opened.set(true)"
                  class="hover:border-primary flex flex-col gap-1 rounded-3xl border p-4 transition-colors">
                 <span class="flex items-center gap-2 font-semibold"><ng-icon name="lucideHeart" class="text-rose-500" /> Поддержать</span>
-                <span class="text-muted-foreground text-sm">Любая сумма картой или через СБП, через CloudTips от Т-Банка. Даже 100 ₽ — это день работы сервера.</span>
+                <span class="text-muted-foreground text-sm">Любая сумма картой или через СБП, через CloudTips от Т-Банка. Даже 100 ₽ — это день работы сервера. В комментарии к переводу можно написать, какой функции вам не хватает, — я читаю каждый.</span>
               </a>
             }
             @if (i.boostyUrl) {

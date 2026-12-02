@@ -6,6 +6,7 @@ using EnglishPlatform.Vocabulary.Domain;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 
 namespace EnglishPlatform.Vocabulary.Infrastructure.Endpoints;
 
@@ -76,6 +77,15 @@ internal static class VocabularyEndpoints
             .WithName("DeleteMyWord")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound);
+
+        words.MapGet("/export", async (string? format, Application.Export.WordExport export, Microsoft.Extensions.Configuration.IConfiguration configuration, CancellationToken ct) =>
+            {
+                Application.Export.ExportFile file = await export.ExportAsync(format, configuration.GetValue("Statistics:ActiveStabilityDays", 21.0), ct);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            })
+            .WithName("ExportMyWords")
+            .WithSummary("Скачать свои слова: format=csv — для импорта в Owlish, format=xlsx — таблица Excel для просмотра")
+            .Produces(StatusCodes.Status200OK, contentType: "text/csv");
 
         words.MapPost("/import", async (ImportCsvRequest request, MyWordsService service, CancellationToken ct) =>
                 (await service.ImportAsync(request, ct)).ToHttpResult())

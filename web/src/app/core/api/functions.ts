@@ -67,6 +67,8 @@ export type { UpdateMyWord$Params as UpdateMyWord$Params } from './fn/my-words/u
 export { updateMyWord as updateMyWord } from './fn/my-words/update-my-word';
 export type { DeleteMyWord$Params as DeleteMyWord$Params } from './fn/my-words/delete-my-word';
 export { deleteMyWord as deleteMyWord } from './fn/my-words/delete-my-word';
+export type { ExportMyWords$Params as ExportMyWords$Params } from './fn/my-words/export-my-words';
+export { exportMyWords as exportMyWords } from './fn/my-words/export-my-words';
 export type { ImportMyWords$Params as ImportMyWords$Params } from './fn/my-words/import-my-words';
 export { importMyWords as importMyWords } from './fn/my-words/import-my-words';
 export type { BulkUpdateMyWords$Params as BulkUpdateMyWords$Params } from './fn/my-words/bulk-update-my-words';
