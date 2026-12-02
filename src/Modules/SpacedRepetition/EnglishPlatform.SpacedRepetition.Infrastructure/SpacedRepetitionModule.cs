@@ -27,7 +27,7 @@ public sealed class SpacedRepetitionModule : IModule
         services.AddScoped<ISpacedRepetitionDb>(sp => sp.GetRequiredService<SpacedRepetitionDb>());
 
         double retention = configuration.GetValue("SpacedRepetition:DesiredRetention", 0.9);
-        services.AddSingleton(new FsrsScheduler(new FsrsParameters { DesiredRetention = retention }));
+        services.AddSingleton(new FsrsScheduler(new FsrsParameters { DesiredRetention = retention, EnableFuzz = configuration.GetValue("SpacedRepetition:Fuzz", true) }));
         services.AddSingleton(new ProblemOptions { ProblemLapses = configuration.GetValue("SpacedRepetition:ProblemLapses", 2) });
         services.AddScoped<IReviewScheduler, ReviewScheduler>();
         services.AddScoped<IReviewStats, ReviewStats>();

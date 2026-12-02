@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EnglishPlatform.Vocabulary.Application;
 
-public sealed class UserWordsReader(IVocabularyDb db) : IUserWordsReader
+public sealed class UserWordsReader(IVocabularyDb db, IWordFrequency frequency) : IUserWordsReader
 {
     private const int CandidatePool = 200;
 
@@ -15,6 +15,26 @@ public sealed class UserWordsReader(IVocabularyDb db) : IUserWordsReader
             .ThenBy(w => w.Id)
             .Select(w => w.Id)
             .ToListAsync(cancellationToken);
+
+    /// <summary>Свои слова — первыми (их выбрали сами): приоритет выше любого слова из базы.</summary>
+    public const double OwnWordPriority = 100;
+
+    /// <summary>На сколько ступень уровня CEFR «стоит» в частотности: A2-слово раньше столь же частого B2.</summary>
+    public const double LevelStep = 0.3;
+
+    public async Task<IReadOnlyDictionary<Guid, double>> GetLearningPriorityAsync(Guid userId, IReadOnlyCollection<Guid> wordIds, CancellationToken cancellationToken)
+    {
+        List<Guid> ids = wordIds.Distinct().ToList();
+        var words = await db.UserWords.AsNoTracking()
+            .Where(w => w.UserId == userId && ids.Contains(w.Id))
+            .Select(w => new { w.Id, w.LexemeId, w.Text, w.Level })
+            .ToListAsync(cancellationToken);
+        return words.ToDictionary(
+            w => w.Id,
+            w => w.LexemeId is null
+                ? OwnWordPriority
+                : WordFrequencies.Of(frequency, w.Text) - (w.Level is { } level ? LevelStep * (int)level : 0));
+    }
 
     public async Task<IReadOnlyList<LearningWord>> GetAsync(Guid userId, IReadOnlyCollection<Guid> wordIds, CancellationToken cancellationToken)
     {

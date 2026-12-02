@@ -29,6 +29,7 @@ public sealed class VocabularyModule : IModule
         services.AddScoped<IStarterWords, StarterWords>();
         services.AddScoped<IModuleInitializer, VocabularyInitializer>();
         services.AddScoped<IModuleInitializer, ReadingSeed>();
+        services.AddSingleton<IWordFrequency, WordFrequencyResource>();
         services.AddScoped<EnglishPlatform.Vocabulary.Application.Export.WordExport>();
         services.AddScoped<EnglishPlatform.Vocabulary.Application.Reading.ReadingService>();
 

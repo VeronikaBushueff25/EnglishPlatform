@@ -45,12 +45,18 @@ public sealed record FsrsParameters
     public TimeSpan[] RelearningSteps { get; init; } = [TimeSpan.FromMinutes(10)];
 
     public int MaximumIntervalDays { get; init; } = 36500;
+
+    /// <summary>
+    /// «Размытие» интервалов, как в Anki/FSRS: слова, выученные в один день, возвращаются в разные дни, а не пачкой.
+    /// В тестах планировщика выключено, чтобы интервалы были предсказуемыми.
+    /// </summary>
+    public bool EnableFuzz { get; init; }
 }
 
 /// <summary>
 /// Планировщик FSRS-5. Реализация по описанию алгоритма и референсному py-fsrs: начальные стабильность и сложность,
 /// краткосрочная стабильность для повторов в тот же день, стабильность после успеха и после забывания,
-/// шаги заучивания и переучивания. Без «размытия» интервалов (fuzz), чтобы расписание было предсказуемым.
+/// шаги заучивания и переучивания. «Размытие» интервалов (fuzz) — по флагу, применяется к карточке (см. <see cref="Fuzz"/>).
 /// </summary>
 public sealed class FsrsScheduler(FsrsParameters parameters)
 {
@@ -140,6 +146,24 @@ public sealed class FsrsScheduler(FsrsParameters parameters)
         };
 
         return new MemoryState(state, nextStep, stability, difficulty, now + delay, now);
+    }
+
+    /// <summary>
+    /// Сдвиг даты повторения на несколько процентов: интервалы от 3 дней — ±15 %, от 7 — ±10 %, от 20 — ±5 %
+    /// (не меньше дня в каждую сторону). <paramref name="seed"/> делает сдвиг стабильным для карточки и номера повторения.
+    /// </summary>
+    public static DateTimeOffset Fuzz(DateTimeOffset reviewedAt, DateTimeOffset due, int seed)
+    {
+        double days = (due - reviewedAt).TotalDays;
+        if (days < 3)
+        {
+            return due;
+        }
+
+        double share = days < 7 ? 0.15 : days < 20 ? 0.10 : 0.05;
+        double spread = Math.Max(1, Math.Round(days * share));
+        double unit = ((seed & 0x7FFFFFFF) % 10001) / 10000.0 * 2 - 1;   // -1…1
+        return reviewedAt.AddDays(Math.Max(1, days + Math.Round(unit * spread)));
     }
 
     private TimeSpan IntervalDays(double stability)

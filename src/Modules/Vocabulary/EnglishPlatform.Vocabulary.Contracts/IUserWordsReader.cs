@@ -23,6 +23,12 @@ public interface IUserWordsReader
     /// <summary>Идентификаторы слов пользователя в порядке добавления.</summary>
     Task<IReadOnlyList<Guid>> ListIdsAsync(Guid userId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// В каком порядке учить новые слова: чем больше число, тем раньше. Свои слова (написанные вручную) — первыми,
+    /// слова общей базы — по полезности: употребительные и более простого уровня раньше.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, double>> GetLearningPriorityAsync(Guid userId, IReadOnlyCollection<Guid> wordIds, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<LearningWord>> GetAsync(Guid userId, IReadOnlyCollection<Guid> wordIds, CancellationToken cancellationToken);
 
     /// <summary>

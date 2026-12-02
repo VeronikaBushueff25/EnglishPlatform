@@ -47,6 +47,12 @@ public sealed class ReviewScheduler(ISpacedRepetitionDb db, IUserWordsReader wor
 
         // Сначала проблемные слова, затем то, что вот-вот забудется (минимальная вероятность вспомнить);
         // карточки вспоминания, которые только что открылись, — после просроченных.
+        // У слова две карточки (узнавание и вспоминание) — за один день повторяем одну: ту, что ближе к забыванию.
+        due = due
+            .GroupBy(c => c.UserWordId)
+            .Select(g => g.OrderBy(c => FsrsScheduler.Retrievability(c.Memory, now)).ThenByDescending(c => c.Mode == CardMode.Recall).First())
+            .ToList();
+
         List<QueuedCard> reviews = due
             .OrderByDescending(c => IsProblem(c, problemWords))
             .ThenBy(c => c.State == CardState.New ? 1 : 0)
@@ -57,14 +63,24 @@ public sealed class ReviewScheduler(ISpacedRepetitionDb db, IUserWordsReader wor
             .ToList();
 
         int newAvailable = await db.Cards.CountAsync(c => c.UserId == userId && c.State == CardState.New && c.Mode == CardMode.Recognition, cancellationToken);
-        List<QueuedCard> newCards = (await db.Cards.AsNoTracking()
+        // Новые слова — не в порядке добавления (автоподбор раньше шёл по алфавиту), а по полезности:
+        // сначала свои, затем употребительные и более простые. При равенстве — кто раньше добавлен.
+        int newToday = Math.Max(0, newLimit - newDone);
+        List<QueuedCard> newCards = [];
+        if (newToday > 0)
+        {
+            List<ReviewCard> fresh = await db.Cards.AsNoTracking()
                 .Where(c => c.UserId == userId && c.State == CardState.New && c.Mode == CardMode.Recognition)
-                .OrderBy(c => c.CreatedAt)
+                .ToListAsync(cancellationToken);
+            IReadOnlyDictionary<Guid, double> priority = await words.GetLearningPriorityAsync(userId, fresh.Select(c => c.UserWordId).ToList(), cancellationToken);
+            newCards = fresh
+                .OrderByDescending(c => priority.GetValueOrDefault(c.UserWordId))
+                .ThenBy(c => c.CreatedAt)
                 .ThenBy(c => c.Id)
-                .Take(Math.Max(0, newLimit - newDone))
-                .ToListAsync(cancellationToken))
-            .Select(ToQueued)
-            .ToList();
+                .Take(newToday)
+                .Select(ToQueued)
+                .ToList();
+        }
 
         return new DailyQueue(reviews, newCards, reviewsDone, newDone, due.Count, newAvailable);
     }

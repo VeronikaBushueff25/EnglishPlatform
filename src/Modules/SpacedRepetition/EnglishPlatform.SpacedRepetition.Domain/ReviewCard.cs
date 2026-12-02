@@ -83,6 +83,10 @@ public sealed class ReviewCard : Entity<Guid>
     {
         MemoryState before = Memory;
         MemoryState after = scheduler.Review(before, rating, now);
+        if (scheduler.Parameters.EnableFuzz && after.State == CardState.Review)
+        {
+            after = after with { Due = FsrsScheduler.Fuzz(now, after.Due, HashCode.Combine(Id, Reps)) };
+        }
 
         if (before.State == CardState.Review && rating == Rating.Again)
         {

@@ -8,5 +8,6 @@
   <ItemGroup>
     <EmbeddedResource Include="Seed/starter-lexemes.csv" LogicalName="Seed.starter-lexemes.csv" />
     <EmbeddedResource Include="Seed/cefr-levels.csv" LogicalName="Seed.cefr-levels.csv" />
+    <EmbeddedResource Include="Seed/word-frequency.csv" LogicalName="Seed.word-frequency.csv" />
   </ItemGroup>
 </Project>

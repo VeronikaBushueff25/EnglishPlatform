@@ -5,7 +5,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EnglishPlatform.Vocabulary.Application;
 
-public sealed class StarterWords(IVocabularyDb db, IEventBus eventBus, TimeProvider time) : IStarterWords
+/// <summary>
+/// Новые слова из общей базы. Порядок — чем полезнее слово сейчас: сначала самые употребительные слова своего уровня
+/// (их встретишь в любом тексте), слова из тем ваших целей — чуть раньше, следующий уровень — когда частые слова
+/// своего уже взяты, но самые ходовые слова следующего уровня — раньше редких своего. Небольшой личный разброс,
+/// чтобы у всех не было одинакового набора, но у одного человека порядок стабилен.
+/// </summary>
+public sealed class StarterWords(IVocabularyDb db, IEventBus eventBus, IWordFrequency frequency, TimeProvider time) : IStarterWords
 {
     public async Task<StarterWordsResult> AddAsync(
         Guid userId,
@@ -45,12 +51,11 @@ public sealed class StarterWords(IVocabularyDb db, IEventBus eventBus, TimeProvi
             .Where(l => !ownLexemes.Contains(l.Id) && !ownTexts.Contains(l.NormalizedText))
             .ToList();
 
-        // Сначала свой уровень (младший из запрошенных), внутри — слова из категорий под цели, затем по алфавиту.
+        CefrLevel own = wanted.Min();
         List<Lexeme> chosen = candidates
-            .OrderBy(l => l.Level)
-            .ThenByDescending(l => l.CategoryIds.Any(preferred.Contains))
-            .ThenBy(l => l.NormalizedText)
             .DistinctBy(l => l.NormalizedText)
+            .OrderByDescending(l => Usefulness(l, own, preferred, userId))
+            .ThenBy(l => l.NormalizedText)
             .Take(limit)
             .ToList();
 
@@ -64,5 +69,35 @@ public sealed class StarterWords(IVocabularyDb db, IEventBus eventBus, TimeProvi
         }
 
         return new StarterWordsResult(words.Count, candidates.Count);
+    }
+
+    /// <summary>Штраф за ступень выше своей: частое слово следующего уровня идёт раньше редкого своего.</summary>
+    public const double NextLevelPenalty = 0.7;
+
+    /// <summary>Бонус словам из тем целей (путешествия, работа…).</summary>
+    public const double GoalBonus = 0.4;
+
+    /// <summary>Чем больше — тем раньше учить: частотность (Zipf) + цели − ступени выше своей ± личный разброс до 0,15.</summary>
+    public double Usefulness(Lexeme lexeme, CefrLevel own, IReadOnlySet<Guid> preferredCategories, Guid userId)
+    {
+        double score = WordFrequencies.Of(frequency, lexeme.Text);
+        if (lexeme.CategoryIds.Any(preferredCategories.Contains))
+        {
+            score += GoalBonus;
+        }
+
+        if (lexeme.Level is { } level && level > own)
+        {
+            score -= NextLevelPenalty * (level - own);
+        }
+
+        return score + Jitter(userId, lexeme.Id);
+    }
+
+    /// <summary>Стабильный для пары «пользователь — слово» разброс в ±0,15.</summary>
+    private static double Jitter(Guid userId, Guid lexemeId)
+    {
+        int hash = HashCode.Combine(userId.GetHashCode(), lexemeId.GetHashCode());
+        return ((hash & 0xFFFF) / 65535.0 - 0.5) * 0.3;
     }
 }

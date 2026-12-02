@@ -131,7 +131,7 @@ public sealed class SessionService(
                     userId, s.DailyNewWords, s.DailyReviews, dayStart, now, weakness.ProblemWordIds, cancellationToken);
             }
 
-            cards = queue.Reviews.Concat(queue.NewCards);
+            cards = Interleave(queue.Reviews, queue.NewCards);
         }
 
         IEnumerable<SessionItem> items = cards.Select(c =>
@@ -446,6 +446,35 @@ public sealed class SessionService(
         eventBus.PublishAsync(
             new AnswerChecked(userId, item.UserWordId, item.CardId, item.Mode, task.Kind.ToString(), check.Verdict.ToString(), check.ErrorTag.ToString(), isWarmUp, elapsedMs, now),
             cancellationToken);
+
+    /// <summary>
+    /// Порядок занятия: сначала проблемные слова (пока свежая голова), дальше новое слово через каждые
+    /// <see cref="ReviewsPerNewWord"/> повторения. Новые слова не идут пачкой в конце: чередование помогает запоминать
+    /// и не утомляет, а повторения между новыми дают «отдохнуть» от незнакомого.
+    /// </summary>
+    public static IReadOnlyList<QueuedCard> Interleave(IReadOnlyList<QueuedCard> reviews, IReadOnlyList<QueuedCard> newCards)
+    {
+        var result = new List<QueuedCard>(reviews.Count + newCards.Count);
+        result.AddRange(reviews.TakeWhile(r => r.IsProblem));
+        Queue<QueuedCard> rest = new(reviews.SkipWhile(r => r.IsProblem));
+        Queue<QueuedCard> fresh = new(newCards);
+        while (rest.Count > 0 || fresh.Count > 0)
+        {
+            for (int i = 0; i < ReviewsPerNewWord && rest.Count > 0; i++)
+            {
+                result.Add(rest.Dequeue());
+            }
+
+            if (fresh.Count > 0)
+            {
+                result.Add(fresh.Dequeue());
+            }
+        }
+
+        return result;
+    }
+
+    public const int ReviewsPerNewWord = 3;
 
     /// <summary>
     /// Сколько слов занятие добавит само: свои невыученные слова закончились, а дневная норма новых не выбрана.
