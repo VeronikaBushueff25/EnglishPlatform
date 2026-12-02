@@ -57,6 +57,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Jwt:SigningKey", "integration-tests-signing-key-0123456789abcdef");
         builder.UseSetting("Identity:AdminEmail", AdminEmail);
         builder.UseSetting("Identity:AdminPassword", AdminPassword);
+        builder.UseSetting("Email:SendDelayMs", "0");
 
         // Внешний словарь в тестах — подделка: без сети и с предсказуемыми статьями.
         builder.ConfigureTestServices(services =>

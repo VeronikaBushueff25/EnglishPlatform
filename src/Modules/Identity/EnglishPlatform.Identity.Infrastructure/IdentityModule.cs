@@ -86,6 +86,11 @@ public sealed class IdentityModule : IModule
 
         services.AddScoped<IAuthEmailSender, AuthEmailSender>();
         services.AddScoped<EmailCodes>();
+
+        // Рассылки администратора: отправка в фоне по одному письму.
+        services.AddSingleton<UnsubscribeLinks>();
+        services.AddScoped<IMailingService, MailingService>();
+        services.AddHostedService<MailingSender>();
         services.AddScoped<IModuleInitializer, IdentityInitializer>();
     }
 
@@ -93,5 +98,6 @@ public sealed class IdentityModule : IModule
     {
         AuthEndpoints.Map(api);
         AdminUserEndpoints.Map(api);
+        MailingEndpoints.Map(api);
     }
 }

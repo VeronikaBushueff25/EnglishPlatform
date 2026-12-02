@@ -54,7 +54,7 @@ internal sealed class AuthEmailSender(IMailTransport transport, IOptions<Identit
         string html = Layout(
             title,
             $"""
-            <p style="margin:0 0 16px">{Encode(intro)}</p>
+            <p style="margin:0 0 16px;font-size:16px;line-height:1.6">{Encode(intro)}</p>
             <p style="margin:0 0 16px;font-size:34px;font-weight:700;letter-spacing:8px;color:#4f46e5">{Encode(code)}</p>
             <p style="margin:0 0 8px;color:#6b7280">Код действует {Minutes} минут.</p>
             <p style="margin:0;color:#6b7280">{Encode(outro)}</p>
@@ -65,24 +65,11 @@ internal sealed class AuthEmailSender(IMailTransport transport, IOptions<Identit
     private MailMessage Letter(string to, string subject, string title, string[] paragraphs)
     {
         string text = $"{title}\n\n{string.Join("\n\n", paragraphs)}\n\n— Owlish, {SiteUrl}";
-        string html = Layout(title, string.Concat(paragraphs.Select(p => $"""<p style="margin:0 0 12px">{Encode(p)}</p>""")));
+        string html = Layout(title, string.Concat(paragraphs.Select(p => $"""<p style="margin:0 0 12px;font-size:16px;line-height:1.6">{Encode(p)}</p>""")));
         return new MailMessage(to, subject, html, text);
     }
 
-    private string Layout(string title, string body) =>
-        $"""
-        <!doctype html>
-        <html lang="ru"><body style="margin:0;padding:24px;background:#f5f5f7;font-family:Arial,Helvetica,sans-serif;color:#111827">
-          <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:16px;padding:28px">
-            <p style="margin:0 0 20px;font-size:18px;font-weight:700">🦉 Owlish</p>
-            <h1 style="margin:0 0 16px;font-size:20px">{Encode(title)}</h1>
-            {body}
-          </div>
-          <p style="max-width:480px;margin:16px auto 0;font-size:12px;color:#9ca3af;text-align:center">
-            Письмо отправлено автоматически, отвечать на него не нужно. <a href="{Encode(SiteUrl)}" style="color:#9ca3af">{Encode(SiteUrl)}</a>
-          </p>
-        </body></html>
-        """;
+    private string Layout(string title, string body) => MailTemplate.Wrap(title, body, SiteUrl);
 
     private static string Encode(string s) => WebUtility.HtmlEncode(s);
 }

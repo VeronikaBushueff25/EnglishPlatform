@@ -29,11 +29,17 @@ public sealed class EmailOptions
 
     public string FromName { get; set; } = "Owlish";
 
+    /// <summary>Пауза между письмами рассылки, мс: почтовые сервисы не любят, когда письма идут сплошным потоком.</summary>
+    public int SendDelayMs { get; set; } = 1500;
+
     public bool Enabled => !string.IsNullOrWhiteSpace(Host);
 }
 
-/// <summary>Готовое письмо: тема, HTML и простой текст (для почтовиков без HTML и против спам-фильтров).</summary>
-public sealed record MailMessage(string To, string Subject, string Html, string Text);
+/// <summary>
+/// Готовое письмо: тема, HTML и простой текст (для почтовиков без HTML и против спам-фильтров).
+/// <c>UnsubscribeUrl</c> — для рассылок: попадает в заголовок List-Unsubscribe, почтовики показывают «Отписаться».
+/// </summary>
+public sealed record MailMessage(string To, string Subject, string Html, string Text, string? UnsubscribeUrl = null);
 
 public interface IMailTransport
 {
@@ -53,6 +59,10 @@ internal sealed class SmtpMailTransport(IOptions<EmailOptions> options, ILogger<
         mime.To.Add(MailboxAddress.Parse(message.To));
         mime.Subject = message.Subject;
         mime.Body = new BodyBuilder { HtmlBody = message.Html, TextBody = message.Text }.ToMessageBody();
+        if (message.UnsubscribeUrl is not null)
+        {
+            mime.Headers.Add("List-Unsubscribe", $"<{message.UnsubscribeUrl}>");
+        }
 
         using var client = new SmtpClient { Timeout = 20_000 };
         SecureSocketOptions security = o.Port == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTlsWhenAvailable;

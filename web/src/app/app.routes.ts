@@ -181,6 +181,14 @@ export const routes: Routes = [
     ],
   },
   {
+    path: 'admin/mailings',
+    canActivate: [adminGuard],
+    children: [
+      { path: '', title: 'Рассылки', loadComponent: () => import('./features/admin/mailings/admin-mailings').then((m) => m.AdminMailings) },
+      { path: 'new', title: 'Новая рассылка', loadComponent: () => import('./features/admin/mailings/admin-mailings').then((m) => m.AdminMailingForm) },
+    ],
+  },
+  {
     path: 'admin/find-error',
     canActivate: [adminGuard],
     children: [

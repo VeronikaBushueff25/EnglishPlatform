@@ -494,78 +494,61 @@
         }
       }
     },
-    "/api/v1/me": {
+    "/api/v1/admin/mailings": {
       "get": {
         "tags": [
-          "Profile"
+          "Admin: mailings"
         ],
-        "operationId": "GetMe",
+        "operationId": "AdminListMailings",
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MeResponse"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MailingDto"
+                  }
                 }
               }
             }
           }
         }
       },
-      "put": {
-        "tags": [
-          "Profile"
-        ],
-        "operationId": "UpdateMe",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateMeRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MeResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/me/supporter": {
       "post": {
         "tags": [
-          "Profile"
+          "Admin: mailings"
         ],
-        "summary": "Пользователь поддержал проект (отмечает сам) — значок и сердечко для питомца",
-        "operationId": "MarkSupporter",
+        "summary": "Запустить рассылку: письма уходят в фоне по одному",
+        "operationId": "AdminCreateMailing",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMailingRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MeResponse"
+                  "$ref": "#/components/schemas/MailingDto"
                 }
               }
             }
@@ -573,17 +556,39 @@
         }
       }
     },
-    "/api/v1/me/settings": {
-      "put": {
+    "/api/v1/admin/mailings/audiences": {
+      "get": {
         "tags": [
-          "Profile"
+          "Admin: mailings"
         ],
-        "operationId": "UpdateSettings",
+        "summary": "Сколько получателей в каждой группе",
+        "operationId": "AdminMailingAudiences",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailingAudiencesDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/mailings/preview": {
+      "post": {
+        "tags": [
+          "Admin: mailings"
+        ],
+        "summary": "Письмо так, как его увидят получатели (HTML и текст)",
+        "operationId": "AdminPreviewMailing",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateSettingsRequest"
+                "$ref": "#/components/schemas/MailContentDto"
               }
             }
           },
@@ -595,7 +600,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MeResponse"
+                  "$ref": "#/components/schemas/MailPreviewDto"
                 }
               }
             }
@@ -606,6 +611,102 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/mailings/test": {
+      "post": {
+        "tags": [
+          "Admin: mailings"
+        ],
+        "summary": "Отправить письмо себе — проверить, как оно выглядит в почте",
+        "operationId": "AdminSendTestMailing",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailContentDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/mailings/{id}": {
+      "get": {
+        "tags": [
+          "Admin: mailings"
+        ],
+        "operationId": "AdminGetMailing",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailingDetailsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/mailings/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Admin: mailings"
+        ],
+        "operationId": "AdminCancelMailing",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailingDto"
                 }
               }
             }
@@ -890,6 +991,125 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StatsSummaryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "tags": [
+          "Profile"
+        ],
+        "operationId": "GetMe",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Profile"
+        ],
+        "operationId": "UpdateMe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/supporter": {
+      "post": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Пользователь поддержал проект (отмечает сам) — значок и сердечко для питомца",
+        "operationId": "MarkSupporter",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/settings": {
+      "put": {
+        "tags": [
+          "Profile"
+        ],
+        "operationId": "UpdateSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -4549,6 +4769,41 @@
           }
         }
       },
+      "CreateMailingRequest": {
+        "required": [
+          "content",
+          "audience",
+          "userIds"
+        ],
+        "type": "object",
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/MailContentDto"
+          },
+          "audience": {
+            "$ref": "#/components/schemas/MailingAudience"
+          },
+          "userIds": {
+            "maxItems": 1000,
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "important": {
+            "type": "boolean",
+            "default": false
+          },
+          "onlyConfirmed": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
       "DayStatDto": {
         "required": [
           "day",
@@ -5435,6 +5690,239 @@
           "dictionaryUnavailable": {
             "type": "boolean",
             "default": false
+          }
+        }
+      },
+      "MailContentDto": {
+        "required": [
+          "subject",
+          "title",
+          "body",
+          "buttonText",
+          "buttonUrl",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "subject": {
+            "maxLength": 150,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 150,
+            "type": "string"
+          },
+          "body": {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          "buttonText": {
+            "maxLength": 60,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "buttonUrl": {
+            "maxLength": 500,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
+            "maxLength": 500,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MailingAudience": {
+        "enum": [
+          "All",
+          "Selected",
+          "Supporters",
+          "Blocked"
+        ]
+      },
+      "MailingAudiencesDto": {
+        "required": [
+          "all",
+          "supporters",
+          "blocked",
+          "unsubscribed",
+          "unconfirmed"
+        ],
+        "type": "object",
+        "properties": {
+          "all": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "supporters": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "blocked": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "unsubscribed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "unconfirmed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "MailingDetailsDto": {
+        "required": [
+          "mailing",
+          "content",
+          "failures"
+        ],
+        "type": "object",
+        "properties": {
+          "mailing": {
+            "$ref": "#/components/schemas/MailingDto"
+          },
+          "content": {
+            "$ref": "#/components/schemas/MailContentDto"
+          },
+          "failures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailingFailureDto"
+            }
+          }
+        }
+      },
+      "MailingDto": {
+        "required": [
+          "id",
+          "subject",
+          "audience",
+          "important",
+          "status",
+          "total",
+          "sent",
+          "failed",
+          "createdAt",
+          "finishedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "audience": {
+            "$ref": "#/components/schemas/MailingAudience"
+          },
+          "important": {
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MailingStatus"
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "sent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "failed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "MailingFailureDto": {
+        "required": [
+          "email",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "MailingStatus": {
+        "enum": [
+          "Sending",
+          "Done",
+          "Cancelled"
+        ]
+      },
+      "MailPreviewDto": {
+        "required": [
+          "html",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "html": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
           }
         }
       },
@@ -8477,7 +8965,7 @@
       "name": "Admin: users"
     },
     {
-      "name": "Profile"
+      "name": "Admin: mailings"
     },
     {
       "name": "Support"
@@ -8502,6 +8990,9 @@
     },
     {
       "name": "Statistics"
+    },
+    {
+      "name": "Profile"
     },
     {
       "name": "Admin: placement"

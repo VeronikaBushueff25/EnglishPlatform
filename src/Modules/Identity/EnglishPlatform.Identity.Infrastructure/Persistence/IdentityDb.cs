@@ -11,6 +11,9 @@ public sealed class AppUser : IdentityUser<Guid>
 
     /// <summary>Заблокирован администратором: войти нельзя, сессии закрыты. null — не заблокирован.</summary>
     public DateTimeOffset? BlockedAt { get; set; }
+
+    /// <summary>Отписался от рассылок по ссылке из письма: обычные рассылки ему не уходят, служебные — да.</summary>
+    public DateTimeOffset? UnsubscribedAt { get; set; }
 }
 
 /// <summary>Контекст модуля Identity на базе ASP.NET Core Identity, схема identity.</summary>
@@ -22,6 +25,10 @@ public sealed class IdentityDb(DbContextOptions<IdentityDb> options)
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     public DbSet<EmailCode> EmailCodes => Set<EmailCode>();
+
+    public DbSet<Mailing> Mailings => Set<Mailing>();
+
+    public DbSet<MailingRecipient> MailingRecipients => Set<MailingRecipient>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -56,6 +63,35 @@ public sealed class IdentityDb(DbContextOptions<IdentityDb> options)
             code.Property(c => c.CodeHash).HasMaxLength(64).IsRequired();
             code.HasIndex(c => new { c.UserId, c.Purpose, c.CreatedAt });
             code.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Mailing>(mailing =>
+        {
+            mailing.ToTable("mailings");
+            mailing.HasKey(m => m.Id);
+            mailing.Property(m => m.Id).ValueGeneratedNever();
+            mailing.Property(m => m.Subject).HasMaxLength(Mailing.MaxSubjectLength);
+            mailing.Property(m => m.Title).HasMaxLength(Mailing.MaxTitleLength);
+            mailing.Property(m => m.Body).HasMaxLength(Mailing.MaxBodyLength);
+            mailing.Property(m => m.ButtonText).HasMaxLength(Mailing.MaxButtonTextLength);
+            mailing.Property(m => m.ButtonUrl).HasMaxLength(Mailing.MaxUrlLength);
+            mailing.Property(m => m.Note).HasMaxLength(Mailing.MaxNoteLength);
+            mailing.Property(m => m.Audience).HasConversion<string>().HasMaxLength(16);
+            mailing.Property(m => m.Status).HasConversion<string>().HasMaxLength(16);
+            mailing.Ignore(m => m.Content);
+            mailing.HasIndex(m => new { m.Status, m.CreatedAt });
+        });
+
+        builder.Entity<MailingRecipient>(recipient =>
+        {
+            recipient.ToTable("mailing_recipients");
+            recipient.HasKey(r => r.Id);
+            recipient.Property(r => r.Id).ValueGeneratedNever();
+            recipient.Property(r => r.Email).HasMaxLength(256);
+            recipient.Property(r => r.Error).HasMaxLength(MailingRecipient.MaxErrorLength);
+            recipient.Ignore(r => r.Pending);
+            recipient.HasIndex(r => new { r.MailingId, r.SentAt });
+            recipient.HasOne<Mailing>().WithMany().HasForeignKey(r => r.MailingId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 
