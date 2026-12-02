@@ -5,12 +5,23 @@ import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { CategoryDto } from '../../core/api/models/category-dto';
 import { CEFR_LEVELS, CefrLevelValue } from './vocabulary-labels';
 
+export type StageValue = 'New' | 'Learning' | 'Passive' | 'Active';
+
+/** Этапы в том же порядке, что на пути слова. */
+export const STAGE_OPTIONS: { value: StageValue; label: string }[] = [
+  { value: 'New', label: 'Ещё не начато' },
+  { value: 'Learning', label: 'Учу' },
+  { value: 'Passive', label: 'Узнаю' },
+  { value: 'Active', label: 'Использую' },
+];
+
 export interface BulkChange {
   level: CefrLevelValue | null;
   categoryId: string | null;
+  stage: StageValue | null;
 }
 
-/** Панель внизу списка в режиме выбора: сколько выбрано, уровень (и категория в админке), «Применить». */
+/** Панель внизу списка в режиме выбора: сколько выбрано, уровень, этап (для своих слов) или категория (в админке), «Применить». */
 @Component({
   selector: 'app-bulk-bar',
   imports: [HlmButtonImports, HlmNativeSelectImports, HlmSpinnerImports],
@@ -30,6 +41,14 @@ export interface BulkChange {
             <option [value]="l">{{ l }}</option>
           }
         </hlm-native-select>
+        @if (withStage()) {
+          <hlm-native-select class="min-w-36 flex-1 sm:flex-none" selectClass="h-11" aria-label="Этап" [value]="stage()" (valueChange)="stage.set($any($event ?? ''))">
+            <option value="">Этап…</option>
+            @for (s of stages; track s.value) {
+              <option [value]="s.value">{{ s.label }}</option>
+            }
+          </hlm-native-select>
+        }
         @if (categories().length > 0) {
           <hlm-native-select class="min-w-40 flex-1 sm:flex-none" selectClass="h-11" aria-label="Добавить категорию" [value]="categoryId()" (valueChange)="categoryId.set($event ?? '')">
             <option value="">Категория…</option>
@@ -52,6 +71,8 @@ export class BulkBar {
   readonly count = input.required<number>();
   readonly categories = input<CategoryDto[]>([]);
   readonly busy = input(false, { transform: booleanAttribute });
+  /** Для своих слов: можно сменить этап (ещё не начато, учу, узнаю, использую). */
+  readonly withStage = input(false, { transform: booleanAttribute });
 
   readonly apply = output<BulkChange>();
   readonly selectPage = output<void>();
@@ -60,9 +81,11 @@ export class BulkBar {
   protected readonly levels = CEFR_LEVELS;
   protected readonly level = signal<CefrLevelValue | ''>('');
   protected readonly categoryId = signal('');
-  protected readonly canApply = computed(() => this.count() > 0 && !this.busy() && !!(this.level() || this.categoryId()));
+  protected readonly stages = STAGE_OPTIONS;
+  protected readonly stage = signal<StageValue | ''>('');
+  protected readonly canApply = computed(() => this.count() > 0 && !this.busy() && !!(this.level() || this.categoryId() || this.stage()));
 
   protected submit(): void {
-    this.apply.emit({ level: this.level() || null, categoryId: this.categoryId() || null });
+    this.apply.emit({ level: this.level() || null, categoryId: this.categoryId() || null, stage: this.stage() || null });
   }
 }

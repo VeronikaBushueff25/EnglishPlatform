@@ -61,6 +61,9 @@ public static class AuthErrors
     public static readonly Error AlreadyConfirmed =
         Error.Conflict("auth.already_confirmed", "Почта уже подтверждена");
 
+    public static readonly Error Blocked =
+        Error.Forbidden("auth.blocked", "Аккаунт заблокирован. Если это ошибка, напишите нам — разберёмся");
+
     public static readonly Error MailFailed =
         Error.Conflict("auth.mail_failed", "Не удалось отправить письмо. Попробуйте ещё раз через пару минут");
 

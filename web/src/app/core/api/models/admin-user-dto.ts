@@ -4,7 +4,10 @@
 export interface AdminUserDto {
   createdAt: string;
   email: string;
+  emailConfirmed?: boolean;
   id: string;
+  isBlocked?: boolean;
   isLockedOut: boolean;
+  isSupporter?: boolean;
   roles: Array<string>;
 }

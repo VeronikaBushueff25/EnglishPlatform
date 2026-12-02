@@ -101,6 +101,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -319,10 +329,18 @@
         "tags": [
           "Admin: users"
         ],
+        "summary": "Пользователи; filter: supporters — поддержали проект, blocked — заблокированные",
         "operationId": "AdminListUsers",
         "parameters": [
           {
             "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter",
             "in": "query",
             "schema": {
               "type": "string"
@@ -360,6 +378,61 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PagedResultOfAdminUserDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/blocked": {
+      "put": {
+        "tags": [
+          "Admin: users"
+        ],
+        "summary": "Заблокировать (сессии закрываются, войти нельзя) или разблокировать",
+        "operationId": "AdminSetUserBlocked",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetUserBlockedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -736,6 +809,47 @@
                   "items": {
                     "$ref": "#/components/schemas/WordProgress"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/my-words/stage": {
+      "put": {
+        "tags": [
+          "My words"
+        ],
+        "summary": "Сменить этап у выбранных слов: New, Learning, Passive, Active",
+        "operationId": "SetMyWordsStage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWordStageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetWordStageResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -3806,6 +3920,18 @@
           },
           "isLockedOut": {
             "type": "boolean"
+          },
+          "isBlocked": {
+            "type": "boolean",
+            "default": false
+          },
+          "isSupporter": {
+            "type": "boolean",
+            "default": false
+          },
+          "emailConfirmed": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -5241,6 +5367,10 @@
           "password": {
             "maxLength": 128,
             "type": "string"
+          },
+          "rememberMe": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -7133,6 +7263,17 @@
           }
         }
       },
+      "SetUserBlockedRequest": {
+        "required": [
+          "blocked"
+        ],
+        "type": "object",
+        "properties": {
+          "blocked": {
+            "type": "boolean"
+          }
+        }
+      },
       "SetUserRoleRequest": {
         "required": [
           "role"
@@ -7141,6 +7282,44 @@
         "properties": {
           "role": {
             "type": "string"
+          }
+        }
+      },
+      "SetWordStageRequest": {
+        "required": [
+          "ids",
+          "stage"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "maxItems": 500,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "stage": {
+            "pattern": "^(New|Learning|Passive|Active)$",
+            "type": "string"
+          }
+        }
+      },
+      "SetWordStageResult": {
+        "required": [
+          "updated"
+        ],
+        "type": "object",
+        "properties": {
+          "updated": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },

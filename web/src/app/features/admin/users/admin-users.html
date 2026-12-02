@@ -19,13 +19,22 @@
     />
   </div>
 
+  <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Фильтр">
+    @for (f of filters; track f.value) {
+      <button type="button" role="radio" class="rounded-full border px-3 py-1 text-sm transition-colors"
+              [attr.aria-checked]="filter() === f.value"
+              [class]="filter() === f.value ? 'bg-primary text-primary-foreground border-primary' : 'hover:border-primary/50'"
+              (click)="setFilter(f.value)">{{ f.label }}</button>
+    }
+  </div>
+
   @if (loadError(); as message) {
     <app-error-alert [message]="message" />
   }
 
   <ul class="flex flex-col gap-2 transition-opacity" [class.opacity-60]="users.isLoading()">
     @for (user of items(); track user.id) {
-      <li hlmCard class="gap-0 py-0">
+      <li hlmCard class="gap-0 py-0" [class.opacity-70]="user.isBlocked">
         <div class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div class="flex min-w-0 flex-col gap-1">
             <span class="font-medium break-all">{{ user.email }}</span>
@@ -34,12 +43,21 @@
               @if (isSelf(user)) {
                 <span hlmBadge variant="secondary">это вы</span>
               }
-              @if (user.isLockedOut) {
-                <span hlmBadge variant="destructive">заблокирован после неудачных входов</span>
+              @if (user.isSupporter) {
+                <span hlmBadge class="bg-rose-100 text-rose-700 dark:bg-rose-400/15 dark:text-rose-200">♥ поддержал(а)</span>
+              }
+              @if (user.isBlocked) {
+                <span hlmBadge variant="destructive">заблокирован</span>
+              } @else if (user.isLockedOut) {
+                <span hlmBadge variant="destructive">временно: неудачные входы</span>
+              }
+              @if (!user.emailConfirmed) {
+                <span hlmBadge variant="outline">почта не подтверждена</span>
               }
             </div>
           </div>
 
+          <div class="flex flex-wrap items-center gap-2 sm:flex-nowrap">
           <label class="sr-only" [for]="'role-' + user.id">Роль {{ user.email }}</label>
           <hlm-native-select
             #roleSelect="hlmNativeSelect"
@@ -54,6 +72,20 @@
               <option hlmNativeSelectOption [value]="role">{{ roleLabels[role] }}</option>
             }
           </hlm-native-select>
+          @if (!isSelf(user) && primaryRole(user) !== 'admin') {
+            @if (user.isBlocked) {
+              <button hlmBtn variant="outline" size="sm" type="button" class="h-11 sm:h-9" [disabled]="savingId() === user.id" (click)="setBlocked(user, false)">
+                <ng-icon name="lucideUnlock" /> Разблокировать
+              </button>
+            } @else {
+              <app-confirm-delete label="Заблокировать" confirmLabel="Заблокировать" [destructive]="false"
+                                  triggerClass="text-destructive h-11 sm:h-9" [disabled]="savingId() === user.id"
+                                  [title]="'Заблокировать ' + user.email + '?'"
+                                  description="Все его сессии закроются, войти будет нельзя. Данные сохранятся — разблокировать можно в любой момент."
+                                  (confirmed)="setBlocked(user, true)" />
+            }
+          }
+          </div>
         </div>
       </li>
     } @empty {

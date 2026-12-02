@@ -21,6 +21,8 @@ export type { ChangePassword$Params as ChangePassword$Params } from './fn/auth/c
 export { changePassword as changePassword } from './fn/auth/change-password';
 export type { AdminListUsers$Params as AdminListUsers$Params } from './fn/admin-users/admin-list-users';
 export { adminListUsers as adminListUsers } from './fn/admin-users/admin-list-users';
+export type { AdminSetUserBlocked$Params as AdminSetUserBlocked$Params } from './fn/admin-users/admin-set-user-blocked';
+export { adminSetUserBlocked as adminSetUserBlocked } from './fn/admin-users/admin-set-user-blocked';
 export type { AdminSetUserRole$Params as AdminSetUserRole$Params } from './fn/admin-users/admin-set-user-role';
 export { adminSetUserRole as adminSetUserRole } from './fn/admin-users/admin-set-user-role';
 export type { GetMe$Params as GetMe$Params } from './fn/profile/get-me';
@@ -53,6 +55,8 @@ export type { ListMyWordTexts$Params as ListMyWordTexts$Params } from './fn/my-w
 export { listMyWordTexts as listMyWordTexts } from './fn/my-words/list-my-word-texts';
 export type { ListMyWordProgress$Params as ListMyWordProgress$Params } from './fn/my-words/list-my-word-progress';
 export { listMyWordProgress as listMyWordProgress } from './fn/my-words/list-my-word-progress';
+export type { SetMyWordsStage$Params as SetMyWordsStage$Params } from './fn/my-words/set-my-words-stage';
+export { setMyWordsStage as setMyWordsStage } from './fn/my-words/set-my-words-stage';
 export type { ListMyWords$Params as ListMyWords$Params } from './fn/my-words/list-my-words';
 export { listMyWords as listMyWords } from './fn/my-words/list-my-words';
 export type { AddMyWord$Params as AddMyWord$Params } from './fn/my-words/add-my-word';

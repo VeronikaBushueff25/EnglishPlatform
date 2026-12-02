@@ -11,6 +11,7 @@ import { PagedResultOfAdminUserDto } from '../../models/paged-result-of-admin-us
 
 export interface AdminListUsers$Params {
   search?: string;
+  filter?: string;
   page?: (number | string);
   pageSize?: (number | string);
 }
@@ -19,6 +20,7 @@ export function adminListUsers(http: HttpClient, rootUrl: string, params?: Admin
   const rb = new RequestBuilder(rootUrl, adminListUsers.PATH, 'get');
   if (params) {
     rb.query('search', params.search, {});
+    rb.query('filter', params.filter, {});
     rb.query('page', params.page, {});
     rb.query('pageSize', params.pageSize, {});
   }

@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../EnglishPlatform.Identity.Application/EnglishPlatform.Identity.Application.csproj" />
+    <ProjectReference Include="../../Users/EnglishPlatform.Users.Contracts/EnglishPlatform.Users.Contracts.csproj" />
     <ProjectReference Include="../../../BuildingBlocks/EnglishPlatform.BuildingBlocks.Infrastructure/EnglishPlatform.BuildingBlocks.Infrastructure.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />

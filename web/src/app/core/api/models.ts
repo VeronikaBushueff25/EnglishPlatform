@@ -92,7 +92,10 @@ export type { SaveReadingTextRequest } from './models/save-reading-text-request'
 export type { SessionDto } from './models/session-dto';
 export type { SessionProgress } from './models/session-progress';
 export type { SessionStats } from './models/session-stats';
+export type { SetUserBlockedRequest } from './models/set-user-blocked-request';
 export type { SetUserRoleRequest } from './models/set-user-role-request';
+export type { SetWordStageRequest } from './models/set-word-stage-request';
+export type { SetWordStageResult } from './models/set-word-stage-result';
 export type { Skill } from './models/skill';
 export type { SkillLevelDto } from './models/skill-level-dto';
 export type { SkillStatDto } from './models/skill-stat-dto';

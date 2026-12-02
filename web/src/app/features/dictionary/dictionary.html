@@ -217,6 +217,7 @@
 
   @if (selecting()) {
     <app-bulk-bar
+      withStage
       [count]="selected().size"
       [busy]="applying()"
       (apply)="applyBulk($event)"

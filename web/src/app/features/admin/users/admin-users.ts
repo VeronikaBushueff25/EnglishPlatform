@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, resource, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideChevronLeft, lucideChevronRight, lucideSearch } from '@ng-icons/lucide';
+import { lucideBan, lucideChevronLeft, lucideChevronRight, lucideSearch, lucideUnlock } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -10,15 +10,24 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmNativeSelect, HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { Api } from '../../../core/api/api';
-import { adminListUsers, adminSetUserRole } from '../../../core/api/functions';
+import { adminListUsers, adminSetUserBlocked, adminSetUserRole } from '../../../core/api/functions';
 import { AdminUserDto } from '../../../core/api/models/admin-user-dto';
 import { ADMIN_ROLE, AuthService } from '../../../core/auth/auth.service';
 import { problemMessage } from '../../../core/http/problem';
+import { ConfirmDelete } from '../../../shared/confirm-delete';
 import { ErrorAlert } from '../../../shared/error-alert';
 import { AdminNav } from '../admin-nav';
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
+
+export type UserFilter = '' | 'supporters' | 'blocked';
+
+export const USER_FILTERS: { value: UserFilter; label: string }[] = [
+  { value: '', label: 'Все' },
+  { value: 'supporters', label: '♥ Поддержали' },
+  { value: 'blocked', label: 'Заблокированные' },
+];
 
 export const ROLE_LABELS: Record<string, string> = {
   user: 'Пользователь',
@@ -31,6 +40,7 @@ export const ROLE_LABELS: Record<string, string> = {
     DatePipe,
     AdminNav,
     NgIcon,
+    ConfirmDelete,
     ErrorAlert,
     HlmBadgeImports,
     HlmButtonImports,
@@ -39,7 +49,7 @@ export const ROLE_LABELS: Record<string, string> = {
     HlmNativeSelectImports,
     HlmSpinnerImports,
   ],
-  providers: [provideIcons({ lucideChevronLeft, lucideChevronRight, lucideSearch })],
+  providers: [provideIcons({ lucideBan, lucideChevronLeft, lucideChevronRight, lucideSearch, lucideUnlock })],
   templateUrl: './admin-users.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -54,12 +64,14 @@ export class AdminUsers {
   protected readonly searchText = signal('');
   private readonly search = signal('');
   protected readonly page = signal(1);
+  protected readonly filters = USER_FILTERS;
+  protected readonly filter = signal<UserFilter>('');
 
-  /** Список перезагружается сам при смене поиска или страницы; устаревшие ответы resource отбрасывает. */
+  /** Список перезагружается сам при смене поиска, фильтра или страницы; устаревшие ответы resource отбрасывает. */
   protected readonly users = resource({
-    params: () => ({ search: this.search(), page: this.page() }),
+    params: () => ({ search: this.search(), filter: this.filter(), page: this.page() }),
     loader: ({ params }) =>
-      this.api.invoke(adminListUsers, { search: params.search || undefined, page: params.page, pageSize: PAGE_SIZE }),
+      this.api.invoke(adminListUsers, { search: params.search || undefined, filter: params.filter || undefined, page: params.page, pageSize: PAGE_SIZE }),
   });
 
   protected readonly items = computed(() => (this.users.hasValue() ? this.users.value().items : []));
@@ -85,6 +97,27 @@ export class AdminUsers {
       this.page.set(1);
       this.search.set(value.trim());
     }, SEARCH_DEBOUNCE_MS);
+  }
+
+  protected setFilter(filter: UserFilter): void {
+    this.filter.set(filter);
+    this.page.set(1);
+  }
+
+  /** Блокировка: все сессии закрываются, войти нельзя. Разблокировка — сразу. */
+  protected async setBlocked(user: AdminUserDto, blocked: boolean): Promise<void> {
+    this.savingId.set(user.id);
+    try {
+      await this.api.invoke(adminSetUserBlocked, { id: user.id, body: { blocked } });
+      this.users.update((page) =>
+        page ? { ...page, items: page.items.map((u) => (u.id === user.id ? { ...u, isBlocked: blocked } : u)) } : page,
+      );
+      toast.success(blocked ? `${user.email} заблокирован` : `${user.email} разблокирован`);
+    } catch (e) {
+      toast.error(problemMessage(e, 'Не удалось изменить блокировку.'));
+    } finally {
+      this.savingId.set(null);
+    }
   }
 
   protected primaryRole(user: AdminUserDto): string {

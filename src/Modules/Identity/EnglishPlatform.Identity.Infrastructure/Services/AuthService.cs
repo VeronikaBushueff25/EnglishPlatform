@@ -27,6 +27,11 @@ internal sealed class AuthService(
 {
     private TimeSpan RefreshLifetime => TimeSpan.FromDays(jwtOptions.Value.RefreshTokenDays);
 
+    /// <summary>Без «запомнить меня» сеанс живёт до закрытия браузера, но и при открытом — не дольше суток без входа.</summary>
+    private static readonly TimeSpan SessionLifetime = TimeSpan.FromDays(1);
+
+    private TimeSpan LifetimeFor(bool persistent) => persistent ? RefreshLifetime : SessionLifetime;
+
     public async Task<Result<AuthSession>> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken)
     {
         string email = request.Email.Trim();
@@ -80,8 +85,14 @@ internal sealed class AuthService(
             return await userManager.IsLockedOutAsync(user) ? AuthErrors.LockedOut : AuthErrors.InvalidCredentials;
         }
 
+        // О блокировке говорим только после верного пароля: иначе по ответу можно узнать, что такой аккаунт есть.
+        if (user.BlockedAt is not null)
+        {
+            return AuthErrors.Blocked;
+        }
+
         await userManager.ResetAccessFailedCountAsync(user);
-        return await CreateSessionAsync(user, cancellationToken);
+        return await CreateSessionAsync(user, cancellationToken, request.RememberMe);
     }
 
     public async Task<Result<AuthSession>> RefreshAsync(string? refreshToken, CancellationToken cancellationToken)
@@ -114,18 +125,19 @@ internal sealed class AuthService(
         }
 
         AppUser? user = await userManager.FindByIdAsync(stored.UserId.ToString());
-        if (user is null || await userManager.IsLockedOutAsync(user))
+        if (user is null || user.BlockedAt is not null || await userManager.IsLockedOutAsync(user))
         {
             return AuthErrors.InvalidRefreshToken;
         }
 
+        // Новый токен наследует выбор «запомнить меня».
         string newToken = TokenIssuer.CreateRefreshToken();
-        var next = RefreshToken.Issue(user.Id, TokenIssuer.Hash(newToken), now, RefreshLifetime);
+        var next = RefreshToken.Issue(user.Id, TokenIssuer.Hash(newToken), now, LifetimeFor(stored.Persistent), stored.Persistent);
         stored.ReplaceWith(next, now);
         db.RefreshTokens.Add(next);
         await db.SaveChangesAsync(cancellationToken);
 
-        return await BuildSessionAsync(user, newToken, next.ExpiresAt);
+        return await BuildSessionAsync(user, newToken, next.ExpiresAt, next.Persistent);
     }
 
     public async Task LogoutAsync(string? refreshToken, CancellationToken cancellationToken)
@@ -303,18 +315,18 @@ internal sealed class AuthService(
         return errors.Count == 0 ? null : AuthErrors.WeakPassword(ToDetails(IdentityResult.Failed([.. errors]), "newPassword"));
     }
 
-    private async Task<AuthSession> CreateSessionAsync(AppUser user, CancellationToken cancellationToken)
+    private async Task<AuthSession> CreateSessionAsync(AppUser user, CancellationToken cancellationToken, bool persistent = true)
     {
         DateTimeOffset now = timeProvider.GetUtcNow();
         string refreshToken = TokenIssuer.CreateRefreshToken();
-        var stored = RefreshToken.Issue(user.Id, TokenIssuer.Hash(refreshToken), now, RefreshLifetime);
+        var stored = RefreshToken.Issue(user.Id, TokenIssuer.Hash(refreshToken), now, LifetimeFor(persistent), persistent);
         db.RefreshTokens.Add(stored);
         await db.SaveChangesAsync(cancellationToken);
 
-        return await BuildSessionAsync(user, refreshToken, stored.ExpiresAt);
+        return await BuildSessionAsync(user, refreshToken, stored.ExpiresAt, persistent);
     }
 
-    private async Task<AuthSession> BuildSessionAsync(AppUser user, string refreshToken, DateTimeOffset refreshExpiresAt)
+    private async Task<AuthSession> BuildSessionAsync(AppUser user, string refreshToken, DateTimeOffset refreshExpiresAt, bool persistent = true)
     {
         IList<string> roles = await userManager.GetRolesAsync(user);
         (string accessToken, DateTimeOffset expiresAt) = tokenIssuer.CreateAccessToken(user.Id, user.Email!, roles);
@@ -322,7 +334,8 @@ internal sealed class AuthService(
         return new AuthSession(
             new AuthResponse(accessToken, expiresAt, new AuthUser(user.Id, user.Email!, roles.ToArray(), user.EmailConfirmed)),
             refreshToken,
-            refreshExpiresAt);
+            refreshExpiresAt,
+            persistent);
     }
 
     private Task RevokeAllAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken) =>

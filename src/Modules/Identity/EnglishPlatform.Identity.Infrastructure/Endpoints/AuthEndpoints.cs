@@ -33,7 +33,8 @@ internal static class AuthEndpoints
             .WithValidation<LoginRequest>()
             .WithName("Login")
             .Produces<AuthResponse>()
-            .ProducesProblem(StatusCodes.Status401Unauthorized);
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
 
         auth.MapPost("/refresh", async (IAuthService service, HttpContext http, CancellationToken ct) =>
             {
@@ -114,7 +115,8 @@ internal static class AuthEndpoints
             Secure = true,
             SameSite = SameSiteMode.Strict,
             Path = CookiePath,
-            Expires = session.RefreshTokenExpiresAt,
+            // Без «запомнить меня» — сеансовая cookie: браузер забудет её при закрытии.
+            Expires = session.Persistent ? session.RefreshTokenExpiresAt : null,
             IsEssential = true,
         });
 

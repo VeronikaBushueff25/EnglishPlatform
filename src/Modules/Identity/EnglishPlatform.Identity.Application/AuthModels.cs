@@ -12,13 +12,15 @@ public sealed record RegisterRequest(
     [property: MaxLength(128)]
     string Password);
 
+/// <summary><c>RememberMe</c> — оставаться в аккаунте после закрытия браузера (по умолчанию да).</summary>
 public sealed record LoginRequest(
     [property: Required(ErrorMessage = "Укажите email")]
     [property: MaxLength(256)]
     string Email,
     [property: Required(ErrorMessage = "Укажите пароль")]
     [property: MaxLength(128)]
-    string Password);
+    string Password,
+    bool RememberMe = true);
 
 public sealed record ForgotPasswordRequest(
     [property: Required(ErrorMessage = "Укажите email")]
@@ -63,4 +65,5 @@ public sealed record AuthResponse(string AccessToken, DateTimeOffset AccessToken
 public sealed record AuthUser(Guid Id, string Email, IReadOnlyCollection<string> Roles, bool EmailConfirmed);
 
 /// <summary>Результат входа для эндпоинта: ответ клиенту и refresh-токен для cookie.</summary>
-public sealed record AuthSession(AuthResponse Response, string RefreshToken, DateTimeOffset RefreshTokenExpiresAt);
+/// <summary><c>Persistent</c> — cookie с датой окончания («запомнить меня»); иначе сеансовая, до закрытия браузера.</summary>
+public sealed record AuthSession(AuthResponse Response, string RefreshToken, DateTimeOffset RefreshTokenExpiresAt, bool Persistent = true);

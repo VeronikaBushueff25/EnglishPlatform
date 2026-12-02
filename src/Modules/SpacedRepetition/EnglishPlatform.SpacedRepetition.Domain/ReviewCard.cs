@@ -61,6 +61,23 @@ public sealed class ReviewCard : Entity<Guid>
 
     public MemoryState Memory => new(State, Step, Stability, Difficulty, Due, LastReview);
 
+    /// <summary>Сложность для карточки, которую ставят вручную: середина шкалы FSRS (1–10).</summary>
+    public const double DefaultDifficulty = 5;
+
+    /// <summary>
+    /// Ручная установка состояния (пользователь сам сказал, насколько знает слово). В журнал не пишется — это не ответ.
+    /// New — как будто слово ещё не учили; Review — выучено, следующее повторение через <paramref name="stability"/> дней.
+    /// </summary>
+    public void Place(CardState state, double stability, DateTimeOffset now)
+    {
+        State = state;
+        Step = 0;
+        Stability = state == CardState.New ? 0 : Math.Max(stability, 0.1);
+        Difficulty = state == CardState.New ? 0 : Difficulty > 0 ? Difficulty : DefaultDifficulty;
+        LastReview = state == CardState.New ? null : now;
+        Due = state == CardState.Review ? now.AddDays(Stability) : now;
+    }
+
     /// <summary>Применяет ответ и возвращает запись журнала (журнал только дописывается).</summary>
     public ReviewLog Review(FsrsScheduler scheduler, Rating rating, DateTimeOffset now, int elapsedMs)
     {

@@ -37,8 +37,11 @@ public sealed class RefreshToken : Entity<Guid>
 
     public bool WasReplaced => ReplacedByTokenId is not null;
 
-    public static RefreshToken Issue(Guid userId, string tokenHash, DateTimeOffset now, TimeSpan lifetime) =>
-        new(userId, tokenHash, now, now + lifetime);
+    /// <summary>«Запомнить меня»: cookie живёт после закрытия браузера. Иначе — до закрытия и не дольше суток.</summary>
+    public bool Persistent { get; private set; } = true;
+
+    public static RefreshToken Issue(Guid userId, string tokenHash, DateTimeOffset now, TimeSpan lifetime, bool persistent = true) =>
+        new(userId, tokenHash, now, now + lifetime) { Persistent = persistent };
 
     public bool IsActive(DateTimeOffset now) => RevokedAt is null && ExpiresAt > now;
 

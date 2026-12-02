@@ -9,7 +9,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { Api } from '../../core/api/api';
-import { addMyWord, bulkUpdateMyWords, listCategories, listLexemes, listMyWords } from '../../core/api/functions';
+import { addMyWord, bulkUpdateMyWords, listCategories, listLexemes, listMyWords, setMyWordsStage } from '../../core/api/functions';
 import { LexemeSummaryDto } from '../../core/api/models/lexeme-summary-dto';
 import { problemMessage } from '../../core/http/problem';
 import { ErrorAlert } from '../../shared/error-alert';
@@ -18,7 +18,7 @@ import { SpeakButton } from '../../shared/pronunciation';
 import { WordLookup, looksEnglish } from '../../shared/word-lookup';
 import { STAGES, stageOf } from '../../shared/word-progress';
 import { listMyWordProgress } from '../../core/api/fn/my-words/list-my-word-progress';
-import { BulkBar, BulkChange } from './bulk-bar';
+import { BulkBar, BulkChange, STAGE_OPTIONS } from './bulk-bar';
 import { EMPTY_FILTER, LexemeFilterValue, LexemeFilters, filterQuery } from './lexeme-filters';
 import { LEXEME_TYPE_LABELS, formatTranscription, fromBase, plural } from './vocabulary-labels';
 
@@ -145,19 +145,29 @@ export class Dictionary {
     this.selected.update((set) => new Set([...set, ...items.map((w) => w.id)]));
   }
 
+  /** Уровень и/или этап для выбранных слов. Этап меняет расписание повторений: слово окажется на выбранном шаге пути. */
   protected async applyBulk(change: BulkChange): Promise<void> {
-    if (!change.level) {
+    if (!change.level && !change.stage) {
       return;
     }
+    const ids = [...this.selected()];
     this.applying.set(true);
     try {
-      const result = await this.api.invoke(bulkUpdateMyWords, { body: { ids: [...this.selected()], level: change.level } });
-      toast.success(`Уровень ${change.level}: ${result.updated} ${plural(Number(result.updated))}`);
+      if (change.level) {
+        const result = await this.api.invoke(bulkUpdateMyWords, { body: { ids, level: change.level } });
+        toast.success(`Уровень ${change.level}: ${result.updated} ${plural(Number(result.updated))}`);
+      }
+      if (change.stage) {
+        const result = await this.api.invoke(setMyWordsStage, { body: { ids, stage: change.stage } });
+        const label = STAGE_OPTIONS.find((s) => s.value === change.stage)!.label;
+        toast.success(`Этап «${label}»: ${result.updated} ${plural(Number(result.updated))}`);
+        this.progress.reload();
+      }
       this.selecting.set(false);
       this.selected.set(new Set());
       this.myWords.reload();
     } catch (e) {
-      toast.error(problemMessage(e, 'Не удалось проставить уровень.'));
+      toast.error(problemMessage(e, 'Не удалось применить изменения.'));
     } finally {
       this.applying.set(false);
     }

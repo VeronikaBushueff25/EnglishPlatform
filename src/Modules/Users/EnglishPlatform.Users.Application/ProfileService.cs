@@ -94,6 +94,19 @@ public sealed class CreateProfileOnUserRegistered(IUsersDb db, TimeProvider time
     }
 }
 
+public sealed class SupportersQuery(IUsersDb db) : ISupporters
+{
+    public async Task<IReadOnlySet<Guid>> WhichAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
+        (await db.Profiles.AsNoTracking()
+            .Where(p => userIds.Contains(p.Id) && p.SupporterSince != null)
+            .Select(p => p.Id)
+            .ToListAsync(cancellationToken))
+        .ToHashSet();
+
+    public async Task<IReadOnlyList<Guid>> AllAsync(CancellationToken cancellationToken) =>
+        await db.Profiles.AsNoTracking().Where(p => p.SupporterSince != null).Select(p => p.Id).ToListAsync(cancellationToken);
+}
+
 public sealed class UserLearningSettingsQuery(IUsersDb db) : IUserLearningSettings
 {
     public async Task<UserLearningSettings> GetAsync(Guid userId, CancellationToken cancellationToken)

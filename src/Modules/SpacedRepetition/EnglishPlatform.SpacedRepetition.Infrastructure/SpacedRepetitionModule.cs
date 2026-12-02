@@ -1,4 +1,5 @@
 using EnglishPlatform.BuildingBlocks.Events;
+using EnglishPlatform.BuildingBlocks.Infrastructure.Http;
 using EnglishPlatform.BuildingBlocks.Infrastructure.Modules;
 using EnglishPlatform.BuildingBlocks.Infrastructure.Persistence;
 using EnglishPlatform.SpacedRepetition.Application;
@@ -30,6 +31,7 @@ public sealed class SpacedRepetitionModule : IModule
         services.AddSingleton(new ProblemOptions { ProblemLapses = configuration.GetValue("SpacedRepetition:ProblemLapses", 2) });
         services.AddScoped<IReviewScheduler, ReviewScheduler>();
         services.AddScoped<IReviewStats, ReviewStats>();
+        services.AddScoped<WordStages>();
         services.AddScoped<IIntegrationEventHandler<UserWordAdded>, CreateCardOnUserWordAdded>();
         services.AddScoped<IIntegrationEventHandler<UserWordDeleted>, RemoveCardsOnUserWordDeleted>();
     }
@@ -42,5 +44,13 @@ public sealed class SpacedRepetitionModule : IModule
             .RequireAuthorization()
             .WithName("ListMyWordProgress")
             .WithSummary("Прогресс каждого слова: этап (новое, учу, узнаю, использую), повторения, ошибки, следующее повторение");
+
+        api.MapPut("/my-words/stage", async (SetWordStageRequest request, WordStages stages, ICurrentUser user, IConfiguration configuration, CancellationToken ct) =>
+                TypedResults.Ok(await stages.SetAsync(user.UserId, request, configuration.GetValue("Statistics:ActiveStabilityDays", 21.0), ct)))
+            .WithTags("My words")
+            .RequireAuthorization()
+            .WithValidation<SetWordStageRequest>()
+            .WithName("SetMyWordsStage")
+            .WithSummary("Сменить этап у выбранных слов: New, Learning, Passive, Active");
     }
 }

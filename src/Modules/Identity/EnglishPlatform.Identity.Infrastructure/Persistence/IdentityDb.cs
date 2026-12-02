@@ -8,6 +8,9 @@ namespace EnglishPlatform.Identity.Infrastructure.Persistence;
 public sealed class AppUser : IdentityUser<Guid>
 {
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>Заблокирован администратором: войти нельзя, сессии закрыты. null — не заблокирован.</summary>
+    public DateTimeOffset? BlockedAt { get; set; }
 }
 
 /// <summary>Контекст модуля Identity на базе ASP.NET Core Identity, схема identity.</summary>

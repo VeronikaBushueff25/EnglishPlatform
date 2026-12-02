@@ -24,6 +24,7 @@ public sealed class UsersModule : IModule
         services.AddScoped<ProfileService>();
         services.Configure<SupportOptions>(configuration.GetSection("Support"));
         services.AddScoped<IUserLearningSettings, UserLearningSettingsQuery>();
+        services.AddScoped<ISupporters, SupportersQuery>();
         services.AddScoped<IIntegrationEventHandler<UserRegistered>, CreateProfileOnUserRegistered>();
     }
 
