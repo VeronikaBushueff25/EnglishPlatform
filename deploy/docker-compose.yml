@@ -43,7 +43,7 @@ services:
       Email__FromAddress: ${SMTP_FROM:-}
       Email__FromName: ${SMTP_FROM_NAME:-Owlish}
       # «Поддержать проект»: ссылки на CloudTips/Boosty и необязательная цель сбора (см. docs/deploy.md).
-      Support__CloudTipsUrl: ${SUPPORT_CLOUDTIPS_URL:-https://pay.cloudtips.ru/p/6b49dfii}
+      Support__CloudTipsUrl: ${SUPPORT_CLOUDTIPS_URL:-https://pay.cloudtips.ru/p/6b49dfee}
       Support__BoostyUrl: ${SUPPORT_BOOSTY_URL:-}
       Support__GoalTitle: ${SUPPORT_GOAL_TITLE:-}
       Support__GoalAmount: ${SUPPORT_GOAL_AMOUNT:-}
