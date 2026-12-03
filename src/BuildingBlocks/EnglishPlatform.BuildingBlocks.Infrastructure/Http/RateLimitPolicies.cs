@@ -7,4 +7,7 @@ public static class RateLimitPolicies
 
     /// <summary>Поиск во внешнем словаре: ограничение на пользователя, чтобы не завалить источник запросами.</summary>
     public const string Dictionary = "dictionary";
+
+    /// <summary>Озвучка на сервере: без входа (её проигрывает обычный &lt;audio&gt;), поэтому лимит по IP.</summary>
+    public const string Speech = "speech";
 }

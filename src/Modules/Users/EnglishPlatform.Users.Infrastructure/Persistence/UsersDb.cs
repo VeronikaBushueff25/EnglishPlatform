@@ -24,6 +24,7 @@ internal sealed class UserProfileConfiguration : IEntityTypeConfiguration<UserPr
         profile.Property(p => p.Id).HasColumnName("user_id").ValueGeneratedNever();
         profile.Property(p => p.DisplayName).HasMaxLength(UserProfile.MaxDisplayNameLength);
         profile.Property(p => p.InterfaceLanguage).HasConversion<string>().HasMaxLength(8);
+        profile.Property(p => p.Accent).HasConversion<string>().HasMaxLength(16);
         profile.Property(p => p.Plan).HasConversion<string>().HasMaxLength(16);
         profile.Property(p => p.TimeZone).HasMaxLength(64);
 

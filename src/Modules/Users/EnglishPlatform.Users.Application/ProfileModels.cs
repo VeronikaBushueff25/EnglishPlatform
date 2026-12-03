@@ -41,7 +41,8 @@ public sealed record LearningSettingsDto(
     IReadOnlyCollection<LearningGoal> Goals,
     int DailyNewWords,
     int DailyReviews,
-    bool AutoAddWords = true);
+    bool AutoAddWords = true,
+    Accent Accent = Accent.British);
 
 public sealed record UpdateMeRequest(
     [property: MaxLength(UserProfile.MaxDisplayNameLength, ErrorMessage = "Имя не длиннее 64 символов")]
@@ -59,7 +60,8 @@ public sealed record UpdateSettingsRequest(
     int DailyNewWords,
     [property: Range(UserProfile.MinDailyReviews, UserProfile.MaxDailyReviews, ErrorMessage = "От 10 до 1000 повторений в день")]
     int DailyReviews,
-    bool? AutoAddWords = null);
+    bool? AutoAddWords = null,
+    Accent? Accent = null);
 
 public static class ProfileErrors
 {

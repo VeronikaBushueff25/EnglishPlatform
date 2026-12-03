@@ -32,6 +32,7 @@ import { Appearance } from '../../shared/appearance';
 import { ErrorAlert } from '../../shared/error-alert';
 import { I18n } from '../../core/i18n/i18n';
 import { SupportInvite } from '../../shared/support-invite';
+import { Accent, Pronunciation } from '../../shared/pronunciation';
 import { AccountSecurity } from './account-security';
 import { GOAL_LABELS, LANGUAGE_LABELS, PLAN_LABELS, allTimeZones, browserTimeZone } from './profile-labels';
 
@@ -90,8 +91,22 @@ export class Profile {
     dailyNewWords: [10, [Validators.required, Validators.min(1), Validators.max(100)]],
     dailyReviews: [100, [Validators.required, Validators.min(10), Validators.max(1000)]],
     autoAddWords: [true],
+    accent: this.fb.control<Accent>('British'),
   });
   protected readonly settingsSaving = signal(false);
+  private readonly pronunciation = inject(Pronunciation);
+  protected readonly accents: { value: Accent; label: string; sample: string }[] = [
+    { value: 'British', label: 'Британское', sample: 'Can I have a glass of water, please?' },
+    { value: 'American', label: 'Американское', sample: 'Can I have a glass of water, please?' },
+  ];
+
+  /** Послушать, как звучит акцент, ещё до сохранения. */
+  protected listen(accent: Accent): void {
+    const saved = this.pronunciation.accent();
+    this.pronunciation.accent.set(accent);
+    this.pronunciation.speak(this.accents.find((a) => a.value === accent)!.sample);
+    this.pronunciation.accent.set(saved);
+  }
 
   constructor() {
     // Пришли данные с сервера (загрузка или ответ на сохранение): заполняем формы и снимаем «изменено».
@@ -156,10 +171,12 @@ export class Profile {
             dailyNewWords: Number(value.dailyNewWords),
             dailyReviews: Number(value.dailyReviews),
             autoAddWords: value.autoAddWords,
+            accent: value.accent,
           },
         }),
       );
       await this.i18n.use(value.interfaceLanguage);
+      this.pronunciation.accent.set(value.accent);
       toast.success('Настройки сохранены');
     } catch (e) {
       toast.error(problemMessage(e));
@@ -176,6 +193,7 @@ export class Profile {
       dailyNewWords: Number(me.settings.dailyNewWords),
       dailyReviews: Number(me.settings.dailyReviews),
       autoAddWords: me.settings.autoAddWords ?? true,
+      accent: me.settings.accent === 'American' ? 'American' : 'British',
     });
   }
 }

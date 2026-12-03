@@ -7,15 +7,28 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 /** Язык голоса: на части Android-устройств он приходит как en_US, а не en-US. */
 const langOf = (voice: SpeechSynthesisVoice): string => voice.lang.replace('_', '-').toLowerCase();
 
-/** Английский голос: британский, иначе американский, иначе любой английский; null — английских голосов нет. */
-export function pickVoice(voices: readonly SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
+import { Accent, AccentSetting } from './accent';
+
+export type { Accent } from './accent';
+
+/** Английский голос выбранного акцента, иначе другого, иначе любой английский; null — английских голосов нет. */
+export function pickVoice(voices: readonly SpeechSynthesisVoice[], accent: Accent = 'British'): SpeechSynthesisVoice | null {
+  const [first, second] = accent === 'American' ? ['en-us', 'en-gb'] : ['en-gb', 'en-us'];
   return (
-    voices.find((v) => langOf(v) === 'en-gb') ??
-    voices.find((v) => langOf(v) === 'en-us') ??
+    voices.find((v) => langOf(v) === first) ??
+    voices.find((v) => langOf(v) === second) ??
     voices.find((v) => langOf(v).startsWith('en')) ??
     null
   );
 }
+
+/** Адрес озвучки на сервере (Piper): одинаковый звук на любом устройстве, кешируется и браузером, и сервером. */
+export function speechUrl(text: string, accent: Accent, rootUrl = ''): string {
+  return `${rootUrl}/api/v1/speech?text=${encodeURIComponent(text.trim())}&accent=${accent === 'American' ? 'american' : 'british'}`;
+}
+
+/** Сервер озвучивает до 200 символов — длиннее (целый текст) читает голос устройства. */
+export const SERVER_SPEECH_MAX = 200;
 
 /** Сможет ли браузер сыграть файл: Safari, например, не играет .ogg из Викисловаря. */
 function canPlay(url: string): boolean {
@@ -43,15 +56,20 @@ const HINTS: Record<Problem, { title: string; description: string }> = {
 };
 
 /**
- * Произношение: запись из общей базы, если у слова есть ссылка на аудио, иначе синтезатор речи браузера.
- * Голос выбирается британский или американский из установленных в системе. Если звук невозможен (нет синтезатора,
- * нет английского голоса), один раз за сеанс подсказываем, что сделать.
+ * Произношение. Сначала — озвучка на сервере выбранным акцентом (обычный аудиофайл: играет в любом браузере, даже во
+ * встроенных браузерах мессенджеров). Если сервер не ответил — запись из общей базы, если она есть, затем синтезатор
+ * речи устройства (голос того же акцента, если установлен). Дважды подряд не вышло с сервера — до перезагрузки
+ * страницы сразу берём голос устройства, чтобы не ждать.
  */
 @Injectable({ providedIn: 'root' })
 export class Pronunciation {
   readonly supported = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  /** Британское или американское — из профиля. */
+  readonly accent = inject(AccentSetting).accent;
   private voices: SpeechSynthesisVoice[] = [];
   private readonly hinted = new Set<Problem>();
+  private serverFailures = 0;
+  private current: HTMLAudioElement | null = null;
 
   constructor() {
     if (!this.supported) return;
@@ -62,11 +80,40 @@ export class Pronunciation {
   }
 
   speak(text: string, audioUrl?: string | null): void {
+    const clean = text.trim();
+    if (!clean) return;
+    if (this.serverFailures < 2 && clean.length <= SERVER_SPEECH_MAX && typeof Audio !== 'undefined') {
+      // Audio создаётся прямо в обработчике нажатия: так iPhone разрешает воспроизведение.
+      this.play(speechUrl(clean, this.accent()), () => {
+        this.serverFailures++;
+        this.fallback(clean, audioUrl);
+      }, () => (this.serverFailures = 0));
+      return;
+    }
+    this.fallback(clean, audioUrl);
+  }
+
+  private fallback(text: string, audioUrl?: string | null): void {
     if (audioUrl && canPlay(audioUrl)) {
-      new Audio(audioUrl).play().catch(() => this.synthesize(text));
+      this.play(audioUrl, () => this.synthesize(text));
       return;
     }
     this.synthesize(text);
+  }
+
+  /** Проигрывает файл; новый звук останавливает предыдущий. */
+  private play(url: string, onFail: () => void, onOk?: () => void): void {
+    this.current?.pause();
+    const audio = new Audio(url);
+    this.current = audio;
+    let failed = false;
+    const fail = () => {
+      if (failed) return;
+      failed = true;
+      onFail();
+    };
+    audio.addEventListener('error', fail, { once: true });
+    audio.play().then(() => onOk?.(), fail);
   }
 
   private synthesize(text: string): void {
@@ -76,7 +123,7 @@ export class Pronunciation {
     }
     const synth = window.speechSynthesis;
     if (this.voices.length === 0) this.voices = synth.getVoices();
-    const voice = pickVoice(this.voices);
+    const voice = pickVoice(this.voices, this.accent());
     // Голоса есть, но ни одного английского — слово прочитается русским голосом или не прочитается вовсе.
     if (this.voices.length > 0 && !voice) this.hint('noEnglish');
 
@@ -86,7 +133,7 @@ export class Pronunciation {
     synth.resume();
 
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = voice?.lang.replace('_', '-') ?? 'en-GB';
+    utterance.lang = voice?.lang.replace('_', '-') ?? (this.accent() === 'American' ? 'en-US' : 'en-GB');
     utterance.rate = 0.9;
     if (voice) utterance.voice = voice;
     utterance.onerror = (e) => {

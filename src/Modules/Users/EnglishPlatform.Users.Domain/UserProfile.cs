@@ -8,6 +8,13 @@ public enum InterfaceLanguage
     En,
 }
 
+/// <summary>Произношение английских слов: британское или американское.</summary>
+public enum Accent
+{
+    British,
+    American,
+}
+
 public enum LearningGoal
 {
     Conversation,
@@ -68,6 +75,8 @@ public sealed class UserProfile : Entity<Guid>
     /// <summary>Свои новые слова закончились — занятие само добавляет слова своего уровня из общей базы.</summary>
     public bool AutoAddWords { get; private set; } = true;
 
+    public Accent Accent { get; private set; } = Accent.British;
+
     /// <summary>Часовой пояс IANA: по нему считается, когда начинается новый учебный день.</summary>
     public string TimeZone { get; private set; }
 
@@ -104,9 +113,11 @@ public sealed class UserProfile : Entity<Guid>
         int dailyNewWords,
         int dailyReviews,
         DateTimeOffset now,
-        bool? autoAddWords = null)
+        bool? autoAddWords = null,
+        Accent? accent = null)
     {
         AutoAddWords = autoAddWords ?? AutoAddWords;
+        Accent = accent ?? Accent;
         InterfaceLanguage = language;
         Goals = goals.Distinct().Order().ToList();
         DailyNewWords = Math.Clamp(dailyNewWords, MinDailyNewWords, MaxDailyNewWords);

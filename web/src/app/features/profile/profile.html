@@ -120,6 +120,28 @@
               </span>
             </label>
 
+            <fieldset hlmFieldSet>
+              <legend hlmFieldLegend variant="label">Произношение</legend>
+              <div class="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Произношение">
+                @for (a of accents; track a.value) {
+                  <div class="flex items-center gap-2 rounded-xl border px-3 py-2 transition-colors"
+                       [class]="settingsForm.controls.accent.value === a.value ? 'border-primary/40 bg-primary/5' : ''">
+                    <button type="button" role="radio" class="flex min-h-9 flex-1 items-center gap-2 text-start text-sm"
+                            [attr.aria-checked]="settingsForm.controls.accent.value === a.value"
+                            (click)="settingsForm.controls.accent.setValue(a.value); settingsForm.markAsDirty()">
+                      <span class="flex size-4 shrink-0 items-center justify-center rounded-full border"
+                            [class.border-primary]="settingsForm.controls.accent.value === a.value">
+                        @if (settingsForm.controls.accent.value === a.value) { <span class="bg-primary size-2 rounded-full"></span> }
+                      </span>
+                      {{ a.label }}
+                    </button>
+                    <button hlmBtn variant="ghost" size="sm" type="button" [attr.aria-label]="'Послушать: ' + a.label" (click)="listen(a.value)">▶︎ Послушать</button>
+                  </div>
+                }
+              </div>
+              <p hlmFieldDescription>Так будут звучать слова в занятиях, словаре и играх.</p>
+            </fieldset>
+
             <div hlmField>
               <label hlmFieldLabel for="interfaceLanguage">Язык интерфейса</label>
               <hlm-native-select selectId="interfaceLanguage" formControlName="interfaceLanguage" selectClass="h-11">

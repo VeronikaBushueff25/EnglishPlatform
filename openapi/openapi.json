@@ -777,6 +777,46 @@
         }
       }
     },
+    "/api/v1/speech": {
+      "get": {
+        "tags": [
+          "Speech"
+        ],
+        "summary": "Озвучка слова или фразы (до 200 символов): accent=british|american; WAV, кешируется",
+        "operationId": "Speak",
+        "parameters": [
+          {
+            "name": "text",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "accent",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/dictionary/lookup": {
       "get": {
         "tags": [
@@ -4037,6 +4077,13 @@
   },
   "components": {
     "schemas": {
+      "Accent": {
+        "enum": [
+          "British",
+          "American"
+        ],
+        "default": "British"
+      },
       "AddMyWordRequest": {
         "required": [
           "lexemeId",
@@ -5466,6 +5513,9 @@
           "autoAddWords": {
             "type": "boolean",
             "default": true
+          },
+          "accent": {
+            "$ref": "#/components/schemas/Accent"
           }
         }
       },
@@ -8580,6 +8630,16 @@
               "null",
               "boolean"
             ]
+          },
+          "accent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Accent"
+              }
+            ]
           }
         }
       },
@@ -8975,6 +9035,9 @@
     },
     {
       "name": "Vocabulary"
+    },
+    {
+      "name": "Speech"
     },
     {
       "name": "Dictionary"

@@ -48,6 +48,9 @@ services:
       Support__GoalTitle: ${SUPPORT_GOAL_TITLE:-}
       Support__GoalAmount: ${SUPPORT_GOAL_AMOUNT:-}
       Support__GoalRaised: ${SUPPORT_GOAL_RAISED:-}
+    volumes:
+      # Готовые озвучки слов (Piper): переживают обновления, при потере просто озвучатся заново.
+      - speech-cache:/data/speech
     depends_on:
       postgres:
         condition: service_healthy
@@ -77,3 +80,4 @@ services:
 
 volumes:
   postgres-data:
+  speech-cache:

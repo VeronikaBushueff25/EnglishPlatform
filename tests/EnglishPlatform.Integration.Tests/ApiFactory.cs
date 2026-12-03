@@ -58,6 +58,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Identity:AdminEmail", AdminEmail);
         builder.UseSetting("Identity:AdminPassword", AdminPassword);
         builder.UseSetting("Email:SendDelayMs", "0");
+        // Озвучка включена, но синтезатор подменён: без Piper и без файлов на диске теста.
+        builder.UseSetting("Speech:PiperPath", "fake-piper");
+        builder.UseSetting("Speech:CacheDir", Path.Combine(Path.GetTempPath(), "owlish-speech-it-" + Guid.NewGuid().ToString("N")));
 
         // Внешний словарь в тестах — подделка: без сети и с предсказуемыми статьями.
         builder.ConfigureTestServices(services =>
@@ -67,6 +70,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton<IDictionarySource>(sp => sp.GetRequiredService<FakeDictionarySource>());
             services.RemoveAll<IExampleSource>();
             services.AddSingleton<IExampleSource, FakeExampleSource>();
+            services.RemoveAll<EnglishPlatform.Vocabulary.Application.Speech.ISpeechSynthesizer>();
+            services.AddSingleton<EnglishPlatform.Vocabulary.Application.Speech.ISpeechSynthesizer, FakeSpeechSynthesizer>();
             services.RemoveAll<IMailTransport>();
             services.AddSingleton<IMailTransport>(Mail);
         });

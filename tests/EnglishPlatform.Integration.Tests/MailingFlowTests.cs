@@ -30,11 +30,9 @@ public sealed class MailingFlowTests(ApiFactory factory) : IClassFixture<ApiFact
         HttpClient admin = await LoginAdminAsync();
         string first = await RegisterAsync();
         string second = await RegisterAsync();
-        JsonElement users = await admin.GetFromJsonAsync<JsonElement>("/api/v1/admin/users?pageSize=100&search=mail-", Ct);
-        string[] ids = users.GetProperty("items").EnumerateArray()
-            .Where(u => u.GetProperty("email").GetString() is { } e && (e == first || e == second))
-            .Select(u => u.GetProperty("id").GetString()!).ToArray();
-        ids.Length.ShouldBe(2);
+        // Ищем по точному адресу: у других тестов адреса с тем же началом, и их со временем становится много.
+        string firstId = await IdOfAsync(admin, first);
+        string[] ids = [firstId, await IdOfAsync(admin, second)];
 
         // Предпросмотр и проверка полей.
         JsonElement preview = await (await admin.PostAsJsonAsync("/api/v1/admin/mailings/preview", Content("Тема"), Ct)).Content.ReadFromJsonAsync<JsonElement>(Ct);
@@ -65,7 +63,6 @@ public sealed class MailingFlowTests(ApiFactory factory) : IClassFixture<ApiFact
         (await page.Content.ReadAsStringAsync(Ct)).ShouldContain("Вы отписались");
         (await anonymous.GetAsync(unsubscribe.PathAndQuery.Replace("&t=", "&t=x"), Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 
-        string firstId = ids.Single(id => users.GetProperty("items").EnumerateArray().Any(u => u.GetProperty("id").GetString() == id && u.GetProperty("email").GetString() == first));
         (await admin.PostAsJsonAsync("/api/v1/admin/mailings", new { content = Content("снова"), audience = "Selected", userIds = new[] { firstId } }, Ct))
             .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await admin.PostAsJsonAsync("/api/v1/admin/mailings", new { content = Content("важно"), audience = "Selected", userIds = new[] { firstId }, important = true }, Ct))
@@ -76,6 +73,10 @@ public sealed class MailingFlowTests(ApiFactory factory) : IClassFixture<ApiFact
         (await admin.GetFromJsonAsync<JsonElement>("/api/v1/admin/mailings", Ct)).EnumerateArray()
             .ShouldContain(m => m.GetProperty("subject").GetString() == subject);
     }
+
+    private static async Task<string> IdOfAsync(HttpClient admin, string email) =>
+        (await admin.GetFromJsonAsync<JsonElement>("/api/v1/admin/users?search=" + Uri.EscapeDataString(email), Ct)).GetProperty("items")
+            .EnumerateArray().Single(u => u.GetProperty("email").GetString() == email).GetProperty("id").GetString()!;
 
     private static async Task<JsonElement> WaitDoneAsync(HttpClient admin, string id)
     {

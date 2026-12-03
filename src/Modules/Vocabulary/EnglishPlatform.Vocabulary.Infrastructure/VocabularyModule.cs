@@ -30,6 +30,13 @@ public sealed class VocabularyModule : IModule
         services.AddScoped<IModuleInitializer, VocabularyInitializer>();
         services.AddScoped<IModuleInitializer, ReadingSeed>();
         services.AddSingleton<IWordFrequency, WordFrequencyResource>();
+
+        // Озвучка на сервере (Piper). Без Speech:PiperPath выключена — сайт читает голосом устройства.
+        var speech = new EnglishPlatform.Vocabulary.Application.Speech.SpeechOptions();
+        configuration.GetSection(EnglishPlatform.Vocabulary.Application.Speech.SpeechOptions.Section).Bind(speech);
+        services.AddSingleton(speech);
+        services.AddSingleton<EnglishPlatform.Vocabulary.Application.Speech.ISpeechSynthesizer, Speech.PiperSynthesizer>();
+        services.AddSingleton<EnglishPlatform.Vocabulary.Application.Speech.SpeechService>();
         services.AddScoped<EnglishPlatform.Vocabulary.Application.Export.WordExport>();
         services.AddScoped<EnglishPlatform.Vocabulary.Application.Reading.ReadingService>();
 

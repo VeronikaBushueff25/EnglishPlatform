@@ -29,6 +29,12 @@ namespace EnglishPlatform.Users.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
+                    b.Property<string>("Accent")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("accent");
+
                     b.Property<bool>("AutoAddWords")
                         .HasColumnType("boolean")
                         .HasColumnName("auto_add_words");

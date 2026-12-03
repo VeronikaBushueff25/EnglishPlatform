@@ -11,6 +11,7 @@ import { I18n } from './core/i18n/i18n';
 import { PetCompanion } from './features/pet/pet-companion';
 import { EmailBanner } from './shared/email-banner';
 import { SupportStatus } from './shared/support-status';
+import { AccentSetting } from './shared/accent';
 
 @Component({
   selector: 'app-root',
@@ -25,6 +26,7 @@ export class App {
   private readonly api = inject(Api);
   private readonly i18n = inject(I18n);
   private readonly support = inject(SupportStatus);
+  private readonly accent = inject(AccentSetting);
 
   constructor() {
     // Раньше отметка «поддержал» жила в браузере и скрывала приглашения у всех, кто входил с него, — убираем её.
@@ -40,6 +42,7 @@ export class App {
         this.api.invoke(getMe).then(
           (me) => {
             this.support.set(!!me.supporter);
+            this.accent.accent.set(me.settings.accent === 'American' ? 'American' : 'British');
             void this.i18n.use(me.settings.interfaceLanguage);
           },
           () => undefined,

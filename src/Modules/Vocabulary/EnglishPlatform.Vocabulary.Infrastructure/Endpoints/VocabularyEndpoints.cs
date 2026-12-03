@@ -78,6 +78,39 @@ internal static class VocabularyEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        api.MapGet("/speech", async (string? text, string? accent, Application.Speech.SpeechService speech, HttpContext http, CancellationToken ct) =>
+            {
+                if (!speech.Enabled)
+                {
+                    return Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Озвучка на сервере выключена");
+                }
+
+                if (Application.Speech.SpeechService.Normalize(text) is null)
+                {
+                    return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Нечего озвучивать");
+                }
+
+                Application.Speech.SpeechAccent voice = accent?.ToLowerInvariant() is "american" or "us"
+                    ? Application.Speech.SpeechAccent.American
+                    : Application.Speech.SpeechAccent.British;
+                Application.Speech.SpeechAudio? audio = await speech.GetAsync(text, voice, ct);
+                if (audio is null)
+                {
+                    return Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Не удалось озвучить");
+                }
+
+                // Звук для пары «текст — голос» не меняется: браузер может хранить его сколько угодно.
+                http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+                return Results.File(audio.Content, "audio/wav", entityTag: new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{audio.ETag}\""));
+            })
+            .WithTags("Speech")
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.Speech)
+            .WithName("Speak")
+            .WithSummary("Озвучка слова или фразы (до 200 символов): accent=british|american; WAV, кешируется")
+            .Produces(StatusCodes.Status200OK, contentType: "audio/wav")
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
         words.MapGet("/export", async (string? format, Application.Export.WordExport export, Microsoft.Extensions.Configuration.IConfiguration configuration, CancellationToken ct) =>
             {
                 Application.Export.ExportFile file = await export.ExportAsync(format, configuration.GetValue("Statistics:ActiveStabilityDays", 21.0), ct);
