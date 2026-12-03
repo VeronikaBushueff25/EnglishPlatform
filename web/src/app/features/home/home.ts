@@ -14,9 +14,10 @@ import { HealthService } from '../../core/health/health.service';
 import { LevelForecast } from '../stats/level-forecast';
 import { DailyGoals } from './daily-goals';
 
+import { InstallAppCard } from '../../shared/install-app';
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, NgIcon, DailyGoals, LevelForecast, HlmBadgeImports, HlmButtonImports, HlmCardImports],
+  imports: [RouterLink, NgIcon, InstallAppCard, DailyGoals, LevelForecast, HlmBadgeImports, HlmButtonImports, HlmCardImports],
   providers: [provideIcons({ lucideBookOpen, lucideBrain, lucideGauge, lucidePlay, lucideRepeat, lucideSparkles, lucideTarget })],
   templateUrl: './home.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

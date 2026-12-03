@@ -11,6 +11,7 @@ import { problemMessage } from '../../../core/http/problem';
 import { ErrorAlert } from '../../../shared/error-alert';
 import { PASSWORD_HINT, passwordValidators, passwordsMatch } from '../password-rules';
 
+import { offerToSavePassword } from '../../../shared/save-password';
 @Component({
   selector: 'app-register',
   imports: [
@@ -53,6 +54,7 @@ export class Register {
     try {
       const { email, password } = this.form.getRawValue();
       await this.auth.register({ email: email.trim(), password });
+      void offerToSavePassword(email.trim(), password);
       // Сначала код из письма (можно отложить), потом — профиль и цели.
       await this.router.navigate(['/confirm-email'], { queryParams: { welcome: 1 } });
     } catch (e) {

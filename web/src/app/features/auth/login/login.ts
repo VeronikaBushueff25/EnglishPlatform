@@ -12,6 +12,7 @@ import { problemMessage } from '../../../core/http/problem';
 import { ErrorAlert } from '../../../shared/error-alert';
 import { safeReturnUrl } from '../safe-return-url';
 
+import { offerToSavePassword } from '../../../shared/save-password';
 @Component({
   selector: 'app-login',
   imports: [
@@ -54,6 +55,7 @@ export class Login {
     try {
       const { email, password, rememberMe } = this.form.getRawValue();
       await this.auth.login({ email: email.trim(), password, rememberMe });
+      void offerToSavePassword(email.trim(), password);
       await this.router.navigateByUrl(safeReturnUrl(this.returnUrl()));
     } catch (e) {
       this.error.set(problemMessage(e));

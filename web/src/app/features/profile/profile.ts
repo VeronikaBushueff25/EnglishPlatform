@@ -36,9 +36,10 @@ import { Accent, Pronunciation } from '../../shared/pronunciation';
 import { AccountSecurity } from './account-security';
 import { GOAL_LABELS, LANGUAGE_LABELS, PLAN_LABELS, allTimeZones, browserTimeZone } from './profile-labels';
 
+import { InstallAppCard } from '../../shared/install-app';
 @Component({
   selector: 'app-profile',
-  imports: [SupportInvite, AccountSecurity,
+  imports: [SupportInvite, InstallAppCard, AccountSecurity,
     Appearance,
     ReactiveFormsModule,
     NgIcon,
