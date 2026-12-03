@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCheck, lucideCookie, lucideDices, lucideFlame, lucideGift, lucideLock, lucideMessageCircleQuestion, lucideSparkles, lucideVolume2 } from '@ng-icons/lucide';
+import { lucideCheck, lucideCookie, lucideDices, lucideFlame, lucideGift, lucideLock, lucideEye, lucideMessageCircleQuestion, lucideRepeat, lucideShirt, lucideSparkles, lucideVolume2 } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
@@ -13,11 +13,12 @@ import { Api } from '../../core/api/api';
 import { I18n } from '../../core/i18n/i18n';
 import { getPracticeWords } from '../../core/api/fn/practice/get-practice-words';
 import { PetDto } from '../../core/api/models/pet-dto';
+import { PetDecorDto } from '../../core/api/models/pet-decor-dto';
 import { PetQuestDto } from '../../core/api/models/pet-quest-dto';
 import { PetSpecies as ApiSpecies } from '../../core/api/models/pet-species';
 import { problemMessage } from '../../core/http/problem';
 import { Pronunciation } from '../../shared/pronunciation';
-import { ACCESSORIES, NAME_IDEAS, NAME_IDEAS_EN, PALETTES, PetAccessory, PetMood, PetSpecies, SPECIES_LABELS, toSpecies } from './pet-art';
+import { ACCESSORIES, NAME_IDEAS, NAME_IDEAS_EN, PALETTES, PALETTE_CHOICES, PetAccessory, PetMood, PetSpecies, SPECIES_LABELS, toSpecies } from './pet-art';
 import { PetQuiz } from './pet-quiz';
 import { PetRoom } from './pet-room';
 import { DECOR, DECOR_COUNTERS, MOOD_LABELS, PetLine, PetStore, PetWord, QUESTS, STAGE_LABELS, baseMood, dayChest, isNight, n, nextQuest, petLine, regularQuests, stageOf } from './pet-store';
@@ -52,7 +53,7 @@ function writeLocal(key: string, value: string): void {
 @Component({
   selector: 'app-pet-page',
   imports: [FormsModule, RouterLink, NgIcon, PetView, PetRoom, PetQuiz, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmInputImports, HlmSpinnerImports],
-  providers: [provideIcons({ lucideCheck, lucideCookie, lucideDices, lucideFlame, lucideGift, lucideLock, lucideMessageCircleQuestion, lucideSparkles, lucideVolume2 })],
+  providers: [provideIcons({ lucideCheck, lucideCookie, lucideDices, lucideFlame, lucideGift, lucideLock, lucideEye, lucideMessageCircleQuestion, lucideRepeat, lucideShirt, lucideSparkles, lucideVolume2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .bubble::after { content: ''; position: absolute; left: 50%; bottom: -7px; translate: -50% 0; border: 7px solid transparent; border-top-color: var(--card); border-bottom: 0; }
@@ -142,8 +143,17 @@ function writeLocal(key: string, value: string): void {
         </div>
 
         <!-- Комната -->
-        <section class="relative overflow-hidden rounded-3xl border" aria-label="Комната питомца">
-          <app-pet-room [decor]="unlockedDecor()" [night]="night()" label="Комната питомца" />
+        <section id="pet-room" class="relative scroll-mt-4 overflow-hidden rounded-3xl border" aria-label="Комната питомца">
+          <app-pet-room [decor]="roomDecor()" [night]="night()" label="Комната питомца" />
+          @if (fitting(); as f) {
+            <!-- Примерка: закрытая вещь видна, но не сохраняется -->
+            <div class="bg-card/95 absolute inset-x-3 top-3 z-10 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border px-3 py-2 text-sm shadow-sm">
+              <ng-icon name="lucideShirt" class="text-primary shrink-0" />
+              <span class="min-w-0 flex-1"><b>Примерка: {{ f.label }}</b> · {{ f.hint }}</span>
+              @if (f.support) { <a hlmBtn size="sm" class="h-8" routerLink="/support">Поддержать</a> }
+              <button hlmBtn size="sm" variant="ghost" type="button" class="h-8" (click)="stopFitting()">Снять</button>
+            </div>
+          }
           <div class="absolute inset-x-0 bottom-[4%] flex flex-col items-center">
             @if (mood() !== 'away') {
               <div class="bubble bg-card text-card-foreground relative mb-1 max-w-[min(20rem,90%)] rounded-2xl border px-4 py-2 text-center text-sm shadow-sm">
@@ -170,7 +180,7 @@ function writeLocal(key: string, value: string): void {
               </div>
             }
             <div class="relative w-[38%] max-w-60 min-w-36">
-              <app-pet-view plain [species]="speciesKey()" [palette]="pet.palette" [mood]="mood()" [stage]="stage()" [accessory]="pet.accessory"
+              <app-pet-view plain [species]="speciesKey()" [palette]="pet.palette" [mood]="mood()" [stage]="stage()" [accessory]="tryAccessory() ?? pet.accessory"
                             [label]="speciesLabels[speciesKey()]" (patted)="pat()" />
               @for (f of floats(); track f.id) {
                 <span class="float-up pointer-events-none absolute top-6 left-1/2 -translate-x-1/2 text-sm font-bold text-rose-500">{{ f.text }}</span>
@@ -276,7 +286,7 @@ function writeLocal(key: string, value: string): void {
         <section hlmCard class="gap-3 py-4">
           <div class="px-4">
             <h2 class="font-semibold">Обстановка комнаты</h2>
-            <p class="text-muted-foreground text-sm">Вещи появляются в комнате за учёбу. Открыто {{ unlockedDecor().length }} из {{ pet.decor.length }}.</p>
+            <p class="text-muted-foreground text-sm">Вещи появляются в комнате за учёбу. Открыто {{ unlockedDecor().length }} из {{ pet.decor.length }}. Закрытую вещь можно поставить в комнату на примерку.</p>
           </div>
           <ul class="grid gap-2 px-4 sm:grid-cols-2">
             @for (d of pet.decor; track d.key) {
@@ -286,7 +296,7 @@ function writeLocal(key: string, value: string): void {
                   <ng-icon [name]="d.unlocked ? 'lucideCheck' : 'lucideLock'" />
                 </span>
                 <div class="min-w-0 flex-1">
-                  <p class="text-sm font-medium">{{ decorLabels[d.key] }}</p>
+                  <p class="text-sm font-medium">{{ d.label || decorLabels[d.key] }}</p>
                   @if (d.unlocked) {
                     <p class="text-muted-foreground text-xs">{{ +d.target === 0 ? 'Есть с первого дня' : 'Открыто: ' + decorCounters[d.counter] + ' — ' + d.target }}</p>
                   } @else {
@@ -294,6 +304,12 @@ function writeLocal(key: string, value: string): void {
                     <div class="bg-muted mt-1 h-1.5 overflow-hidden rounded-full"><div class="bg-primary h-full rounded-full" [style.width.%]="(+d.progress / +d.target) * 100"></div></div>
                   }
                 </div>
+                @if (!d.unlocked) {
+                  <button hlmBtn size="sm" variant="ghost" type="button" class="h-8 shrink-0" [class.text-primary]="tryDecor() === d.key"
+                          [attr.aria-label]="'Примерить в комнате: ' + (d.label || decorLabels[d.key])" (click)="tryRoom(d)">
+                    <ng-icon name="lucideEye" /> {{ tryDecor() === d.key ? 'В комнате' : 'Примерить' }}
+                  </button>
+                }
               </li>
             }
           </ul>
@@ -301,16 +317,20 @@ function writeLocal(key: string, value: string): void {
 
         <!-- Гардероб -->
         <section hlmCard class="gap-3 py-4">
-          <div class="px-4"><h2 class="font-semibold">Гардероб</h2><p class="text-muted-foreground text-sm">Новые вещи открываются с уровнями — опыт дают занятия и просьбы.</p></div>
+          <div class="px-4"><h2 class="font-semibold">Гардероб</h2><p class="text-muted-foreground text-sm">Новые вещи открываются с уровнями — опыт дают занятия и просьбы. Закрытые можно примерить: нажмите на них.</p></div>
           <div class="flex flex-wrap gap-2 px-4">
             <button type="button" class="rounded-full border px-3 py-1.5 text-sm" [class.border-primary]="!pet.accessory" [class.text-primary]="!pet.accessory" (click)="wear(null)">Без аксессуара</button>
             @for (a of accessoryKeys; track a) {
-              @if (unlocked(pet, a)) {
+              @if (accessories[a].enabled === false && pet.accessory !== a) {
+                <!-- выключено в админке -->
+              } @else if (unlocked(pet, a)) {
                 <button type="button" class="rounded-full border px-3 py-1.5 text-sm" [class.border-primary]="pet.accessory === a" [class.text-primary]="pet.accessory === a" (click)="wear(a)">{{ accessories[a].label }}</button>
-              } @else if (a === 'heart') {
-                <a routerLink="/support" class="text-muted-foreground hover:text-primary rounded-full border border-dashed px-3 py-1.5 text-sm">{{ accessories[a].label }} · за поддержку проекта</a>
               } @else {
-                <span class="text-muted-foreground rounded-full border border-dashed px-3 py-1.5 text-sm">{{ accessories[a].label }} · с {{ accessories[a].level }} уровня</span>
+                <button type="button" class="text-muted-foreground hover:text-primary hover:border-primary/50 rounded-full border border-dashed px-3 py-1.5 text-sm"
+                        [class.border-primary]="tryAccessory() === a" [class.text-primary]="tryAccessory() === a"
+                        [title]="'Примерить: ' + accessories[a].label" (click)="tryOn(a)">
+                  {{ accessories[a].label }} · {{ a === 'heart' ? 'за поддержку проекта' : 'с ' + accessories[a].level + ' уровня' }}
+                </button>
               }
             }
           </div>
@@ -318,13 +338,48 @@ function writeLocal(key: string, value: string): void {
 
         <!-- Окрас и имя -->
         <section hlmCard class="gap-3 py-4">
-          <div class="px-4"><h2 class="font-semibold">Окрас и имя</h2></div>
+          <div class="px-4"><h2 class="font-semibold">Внешность и имя</h2></div>
           <div class="flex flex-wrap gap-2 px-4" role="radiogroup" aria-label="Окрас">
             @for (p of paletteKeys(speciesKey()); track p) {
               <button type="button" role="radio" class="size-9 rounded-full border-[3px] border-white shadow-[0_0_0_1px_var(--border)]"
                       [class.shadow-[0_0_0_2px_var(--primary)]]="pet.palette === p" [style.background]="palettes[speciesKey()][p].fur"
                       [attr.aria-checked]="pet.palette === p" [attr.aria-label]="palettes[speciesKey()][p].label" [title]="palettes[speciesKey()][p].label"
                       (click)="restyle(p)"></button>
+            }
+          </div>
+          <div class="px-4">
+            @if (switchKind(); as next) {
+              <div class="flex flex-col gap-3 rounded-2xl border p-3">
+                <p class="text-sm">Кем станет {{ pet.name }}? Уровень, опыт, угощения, достижения и комната останутся.</p>
+                <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Новый зверёк">
+                  @for (s of species; track s) {
+                    <button type="button" role="radio" [attr.aria-checked]="next === s" (click)="pickSwitch(s)"
+                            class="bg-card flex flex-col items-center rounded-2xl border px-1 pt-1 pb-2 transition-shadow"
+                            [class.ring-2]="next === s" [class.ring-primary]="next === s">
+                      <app-pet-view class="w-full max-w-28" [species]="s" [palette]="next === s ? switchPalette() : paletteKeys(s)[0]"
+                                    [stage]="stage()" [accessory]="pet.accessory ?? null" [mood]="next === s ? 'happy' : 'idle'" [interactive]="false" />
+                      <span class="text-sm font-medium">{{ speciesLabels[s] }}</span>
+                    </button>
+                  }
+                </div>
+                <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Окрас">
+                  @for (p of paletteKeys(next); track p) {
+                    <button type="button" role="radio" class="size-9 rounded-full border-[3px] border-white shadow-[0_0_0_1px_var(--border)]"
+                            [class.shadow-[0_0_0_2px_var(--primary)]]="switchPalette() === p" [style.background]="palettes[next][p].fur"
+                            [attr.aria-checked]="switchPalette() === p" [attr.aria-label]="palettes[next][p].label" [title]="palettes[next][p].label"
+                            (click)="switchPalette.set(p)"></button>
+                  }
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button hlmBtn type="button" [disabled]="busy() || (next === speciesKey() && switchPalette() === pet.palette)" (click)="confirmSwitch()">
+                    @if (busy()) { <hlm-spinner aria-label="Меняем" /> } @else { <ng-icon name="lucideCheck" /> }
+                    Сменить
+                  </button>
+                  <button hlmBtn variant="ghost" type="button" (click)="switchKind.set(null)">Отмена</button>
+                </div>
+              </div>
+            } @else {
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="startSwitch()"><ng-icon name="lucideRepeat" /> Сменить зверька</button>
             }
           </div>
           <form class="flex gap-2 px-4" (submit)="$event.preventDefault(); rename()">
@@ -382,6 +437,13 @@ export class PetPage {
   private actionTimer: ReturnType<typeof setTimeout> | undefined;
   protected readonly floats = signal<{ id: number; text: string }[]>([]);
   protected readonly newName = signal('');
+  /** Смена зверька: выбранный вид (null — панель закрыта) и окрас. */
+  protected readonly switchKind = signal<PetSpecies | null>(null);
+  protected readonly switchPalette = signal('');
+  /** Примерка закрытой вещи: видна на питомце или в комнате, но не сохраняется. */
+  protected readonly tryAccessory = signal<PetAccessory | null>(null);
+  protected readonly tryDecor = signal<string | null>(null);
+  protected readonly fitting = signal<{ label: string; hint: string; support: boolean } | null>(null);
   private readonly words = signal<PetWord[]>([]);
   private readonly tick = signal(0);
   protected readonly night = signal(isNight());
@@ -391,6 +453,10 @@ export class PetPage {
   protected readonly speciesKey = computed(() => toSpecies(this.petData()?.species));
   protected readonly stage = computed(() => (this.petData() ? stageOf(this.petData()!) : 'baby'));
   protected readonly unlockedDecor = computed(() => (this.petData()?.decor ?? []).filter((d) => d.unlocked).map((d) => d.key));
+  protected readonly roomDecor = computed(() => {
+    const extra = this.tryDecor();
+    return extra ? [...this.unlockedDecor(), extra] : this.unlockedDecor();
+  });
   protected readonly openQuests = computed(() => (this.petData() ? regularQuests(this.petData()!) : []).filter((q) => !q.done));
   protected readonly dailyQuests = computed(() => (this.petData() ? regularQuests(this.petData()!) : []));
   protected readonly chest = computed(() => (this.petData() ? dayChest(this.petData()!) : undefined));
@@ -494,11 +560,11 @@ export class PetPage {
   // ---------- Знакомство ----------
 
   protected paletteFor(s: PetSpecies): string {
-    return s === this.kind() ? this.palette() : Object.keys(PALETTES[s])[0];
+    return s === this.kind() ? this.palette() : PALETTE_CHOICES[s][0];
   }
 
   protected paletteKeys(s: PetSpecies): string[] {
-    return Object.keys(PALETTES[s]);
+    return PALETTE_CHOICES[s];
   }
 
   protected pickSpecies(s: PetSpecies): void {
@@ -506,7 +572,7 @@ export class PetPage {
     const ideas = this.allNameIdeas();
     const wasIdea = ideas[this.kind()].includes(this.name());
     this.kind.set(s);
-    this.palette.set(Object.keys(PALETTES[s])[0]);
+    this.palette.set(PALETTE_CHOICES[s][0]);
     if (wasIdea || !this.name().trim()) this.name.set(ideas[s][0]);
   }
 
@@ -601,7 +667,74 @@ export class PetPage {
   }
 
   protected wear(accessory: PetAccessory | null): Promise<void> {
+    this.stopFitting();
     return this.save({ accessory });
+  }
+
+  // ---------- Примерка ----------
+
+  protected tryOn(accessory: PetAccessory): void {
+    if (this.tryAccessory() === accessory) return this.stopFitting();
+    const a = ACCESSORIES[accessory];
+    this.tryDecor.set(null);
+    this.tryAccessory.set(accessory);
+    const support = accessory === 'heart';
+    this.fitting.set({ label: a.label, hint: support ? 'дарится тем, кто поддержал проект' : `откроется с ${a.level} уровня`, support });
+    this.show('happy', 1800);
+    this.showRoom();
+  }
+
+  protected tryRoom(d: PetDecorDto): void {
+    if (this.tryDecor() === d.key) return this.stopFitting();
+    this.tryAccessory.set(null);
+    this.tryDecor.set(d.key);
+    const left = Math.max(0, +d.target - +d.progress);
+    this.fitting.set({ label: d.label || DECOR[d.key], hint: `${DECOR_COUNTERS[d.counter] ?? ''}: осталось ${left}`, support: false });
+    this.showRoom();
+  }
+
+  protected stopFitting(): void {
+    this.tryAccessory.set(null);
+    this.tryDecor.set(null);
+    this.fitting.set(null);
+  }
+
+  /** Комната вверху страницы — на телефоне подкручиваем к ней, чтобы примерку было видно. */
+  private showRoom(): void {
+    const room = document.getElementById('pet-room');
+    if (room && room.getBoundingClientRect().top < 0) room.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // ---------- Смена зверька ----------
+
+  protected startSwitch(): void {
+    const pet = this.petData();
+    if (!pet) return;
+    this.switchKind.set(this.speciesKey());
+    this.switchPalette.set(pet.palette);
+  }
+
+  protected pickSwitch(s: PetSpecies): void {
+    if (s === this.switchKind()) return;
+    this.switchKind.set(s);
+    const pet = this.petData();
+    this.switchPalette.set(s === this.speciesKey() && pet ? pet.palette : PALETTE_CHOICES[s][0]);
+  }
+
+  protected async confirmSwitch(): Promise<void> {
+    const next = this.switchKind();
+    if (!next) return;
+    this.busy.set(true);
+    try {
+      const pet = await this.store.changeSpecies({ species: API_SPECIES[next], palette: this.switchPalette() });
+      this.switchKind.set(null);
+      this.show('happy', 3000);
+      toast.success(`Новый облик для ${pet.name}!`, { description: 'Уровень, угощения и комната остались прежними.' });
+    } catch (e) {
+      toast.error(problemMessage(e));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   protected restyle(palette: string): Promise<void> {

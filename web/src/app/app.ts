@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
-import { IsActiveMatchOptions, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { IsActiveMatchOptions, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideBookOpen, lucideChartColumn, lucideGamepad2, lucideLogOut, lucidePawPrint, lucidePlay, lucideShieldCheck, lucideUserRound } from './core/header-icons';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -27,6 +29,15 @@ export class App {
   private readonly i18n = inject(I18n);
   private readonly support = inject(SupportStatus);
   private readonly accent = inject(AccentSetting);
+  private readonly router = inject(Router);
+  /** Админке нужна ширина: таблицы, конструктор питомцев. Остальные страницы — узкой колонкой для чтения. */
+  protected readonly wide = toSignal(
+    this.router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map((e) => e.urlAfterRedirects.startsWith('/admin')),
+    ),
+    { initialValue: false },
+  );
 
   constructor() {
     // Раньше отметка «поддержал» жила в браузере и скрывала приглашения у всех, кто входил с него, — убираем её.

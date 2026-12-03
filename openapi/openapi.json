@@ -3972,6 +3972,68 @@
         }
       }
     },
+    "/api/v1/pet/species": {
+      "put": {
+        "tags": [
+          "Pet"
+        ],
+        "summary": "Сменить зверька: уровень, угощения, достижения и комната остаются",
+        "operationId": "ChangePetSpecies",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePetSpeciesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pet/catalog": {
+      "get": {
+        "tags": [
+          "Pet"
+        ],
+        "summary": "Окрасы, аксессуары и вещи комнаты с правками администратора",
+        "operationId": "GetPetCatalog",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetCatalogDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/pet/feed": {
       "post": {
         "tags": [
@@ -4067,6 +4129,94 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PetProgressDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pets/catalog": {
+      "get": {
+        "tags": [
+          "Admin: pets"
+        ],
+        "operationId": "AdminGetPetCatalog",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetCatalogDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Admin: pets"
+        ],
+        "summary": "Сохранить окрасы, аксессуары и пороги достижений",
+        "operationId": "AdminSavePetCatalog",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PetCatalogDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetCatalogDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Admin: pets"
+        ],
+        "summary": "Вернуть каталог по умолчанию",
+        "operationId": "AdminResetPetCatalog",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetCatalogDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/pets/stats": {
+      "get": {
+        "tags": [
+          "Admin: pets"
+        ],
+        "operationId": "AdminGetPetStats",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetStatsDto"
                 }
               }
             }
@@ -4718,6 +4868,22 @@
           }
         }
       },
+      "ChangePetSpeciesRequest": {
+        "required": [
+          "species",
+          "palette"
+        ],
+        "type": "object",
+        "properties": {
+          "species": {
+            "$ref": "#/components/schemas/PetSpecies"
+          },
+          "palette": {
+            "maxLength": 16,
+            "type": "string"
+          }
+        }
+      },
       "ConfirmEmailRequest": {
         "required": [
           "code"
@@ -4889,6 +5055,17 @@
             "format": "int32"
           }
         }
+      },
+      "DecorCounter": {
+        "enum": [
+          "Lessons",
+          "WordsAdded",
+          "BestStreak",
+          "QuestsCompleted",
+          "TextsRead",
+          "QuizCorrect",
+          "GamesPlayed"
+        ]
       },
       "ErrorSentenceDto": {
         "required": [
@@ -6529,6 +6706,34 @@
           null
         ]
       },
+      "PetAccessoryDef": {
+        "required": [
+          "key",
+          "label",
+          "level"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "level": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
       "PetActivity": {
         "enum": [
           "Lesson",
@@ -6553,6 +6758,93 @@
         "properties": {
           "activity": {
             "$ref": "#/components/schemas/PetActivity"
+          }
+        }
+      },
+      "PetCatalogDto": {
+        "required": [
+          "species",
+          "accessories",
+          "decor"
+        ],
+        "type": "object",
+        "properties": {
+          "species": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PetSpeciesPalettesDto"
+            }
+          },
+          "accessories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PetAccessoryDef"
+            }
+          },
+          "decor": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PetDecorDef"
+            }
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "PetCountDto": {
+        "required": [
+          "key",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "PetDecorDef": {
+        "required": [
+          "key",
+          "label",
+          "counter",
+          "target"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "counter": {
+            "$ref": "#/components/schemas/DecorCounter"
+          },
+          "target": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -6590,6 +6882,10 @@
           },
           "unlocked": {
             "type": "boolean"
+          },
+          "label": {
+            "type": "string",
+            "default": ""
           }
         }
       },
@@ -6819,6 +7115,32 @@
           }
         }
       },
+      "PetPaletteDef": {
+        "required": [
+          "key",
+          "label",
+          "colors"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "colors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
       "PetProgressDto": {
         "required": [
           "pet",
@@ -6905,6 +7227,138 @@
           "Corgi",
           "Hamster"
         ]
+      },
+      "PetSpeciesPalettesDto": {
+        "required": [
+          "species",
+          "palettes"
+        ],
+        "type": "object",
+        "properties": {
+          "species": {
+            "$ref": "#/components/schemas/PetSpecies"
+          },
+          "palettes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PetPaletteDef"
+            }
+          }
+        }
+      },
+      "PetSpeciesStatsDto": {
+        "required": [
+          "species",
+          "count",
+          "palettes"
+        ],
+        "type": "object",
+        "properties": {
+          "species": {
+            "type": "string"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "palettes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PetCountDto"
+            }
+          }
+        }
+      },
+      "PetStatsDto": {
+        "required": [
+          "total",
+          "studiedThisWeek",
+          "away",
+          "averageLevel",
+          "maxLevel",
+          "species",
+          "levels",
+          "wearing",
+          "accessoriesUnlocked",
+          "decorUnlocked"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "studiedThisWeek": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "away": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "averageLevel": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "maxLevel": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "species": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PetSpeciesStatsDto"
+            }
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PetCountDto"
+            }
+          },
+          "wearing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PetCountDto"
+            }
+          },
+          "accessoriesUnlocked": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PetCountDto"
+            }
+          },
+          "decorUnlocked": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PetCountDto"
+            }
+          }
+        }
       },
       "PlacementAnswerRequest": {
         "required": [
@@ -9077,6 +9531,9 @@
     },
     {
       "name": "Pet"
+    },
+    {
+      "name": "Admin: pets"
     }
   ]
 }

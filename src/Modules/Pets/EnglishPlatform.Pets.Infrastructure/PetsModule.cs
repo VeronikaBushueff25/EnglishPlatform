@@ -2,6 +2,7 @@ using EnglishPlatform.BuildingBlocks.Events;
 using EnglishPlatform.BuildingBlocks.Infrastructure.Http;
 using EnglishPlatform.BuildingBlocks.Infrastructure.Modules;
 using EnglishPlatform.BuildingBlocks.Infrastructure.Persistence;
+using EnglishPlatform.BuildingBlocks.Security;
 using EnglishPlatform.LearningSessions.Contracts;
 using EnglishPlatform.Pets.Application;
 using EnglishPlatform.Pets.Domain;
@@ -27,6 +28,9 @@ public sealed class PetsModule : IModule
         services.AddScoped<IPetsDb>(sp => sp.GetRequiredService<PetsDb>());
         services.AddScoped<PetDays>();
         services.AddScoped<PetService>();
+        services.AddSingleton<PetCatalogCache>();
+        services.AddScoped<PetCatalogs>();
+        services.AddScoped<PetStats>();
         services.AddScoped<IIntegrationEventHandler<SessionFinished>, FeedPetOnSessionFinished>();
         services.AddScoped<IIntegrationEventHandler<UserWordAdded>, CountWordForPet>();
     }
@@ -52,6 +56,17 @@ public sealed class PetsModule : IModule
             .WithName("UpdatePet")
             .Produces<PetDto>();
 
+        pet.MapPut("/species", async (ChangePetSpeciesRequest request, PetService service, CancellationToken ct) =>
+                (await service.ChangeSpeciesAsync(request, ct)).ToHttpResult())
+            .WithValidation<ChangePetSpeciesRequest>()
+            .WithName("ChangePetSpecies")
+            .WithSummary("Сменить зверька: уровень, угощения, достижения и комната остаются")
+            .Produces<PetDto>();
+
+        pet.MapGet("/catalog", async (PetCatalogs catalogs, CancellationToken ct) => TypedResults.Ok(await catalogs.GetDtoAsync(ct)))
+            .WithName("GetPetCatalog")
+            .WithSummary("Окрасы, аксессуары и вещи комнаты с правками администратора");
+
         pet.MapPost("/feed", async (PetService service, CancellationToken ct) => (await service.FeedAsync(ct)).ToHttpResult())
             .WithName("FeedPet")
             .Produces<PetDto>();
@@ -69,6 +84,24 @@ public sealed class PetsModule : IModule
             .WithName("AnswerPetQuiz")
             .WithSummary("Ответ на вопрос питомца о слове")
             .Produces<PetProgressDto>();
+
+        RouteGroupBuilder admin = api.MapGroup("/admin/pets").WithTags("Admin: pets").RequireAuthorization(AppPolicies.Admin);
+
+        admin.MapGet("/catalog", async (PetCatalogs catalogs, CancellationToken ct) => TypedResults.Ok(await catalogs.GetDtoAsync(ct)))
+            .WithName("AdminGetPetCatalog");
+
+        admin.MapPut("/catalog", async (PetCatalogDto request, PetCatalogs catalogs, CancellationToken ct) =>
+                (await catalogs.SaveAsync(request, ct)).ToHttpResult())
+            .WithName("AdminSavePetCatalog")
+            .WithSummary("Сохранить окрасы, аксессуары и пороги достижений")
+            .Produces<PetCatalogDto>();
+
+        admin.MapDelete("/catalog", async (PetCatalogs catalogs, CancellationToken ct) => TypedResults.Ok(await catalogs.ResetAsync(ct)))
+            .WithName("AdminResetPetCatalog")
+            .WithSummary("Вернуть каталог по умолчанию");
+
+        admin.MapGet("/stats", async (PetStats stats, CancellationToken ct) => TypedResults.Ok(await stats.GetAsync(ct)))
+            .WithName("AdminGetPetStats");
     }
 }
 
@@ -81,6 +114,8 @@ public sealed class PetsDb(DbContextOptions<PetsDb> options) : ModuleDbContext(o
     public override string Schema => SchemaName;
 
     public DbSet<Pet> Pets => Set<Pet>();
+
+    public DbSet<PetCatalogRecord> Catalog => Set<PetCatalogRecord>();
 }
 
 internal sealed class PetConfiguration : IEntityTypeConfiguration<Pet>
@@ -103,5 +138,16 @@ internal sealed class PetConfiguration : IEntityTypeConfiguration<Pet>
         pet.Ignore(p => p.Level);
         pet.Ignore(p => p.Stage);
         pet.Ignore(p => p.UnlockedAccessories);
+    }
+}
+
+internal sealed class PetCatalogConfiguration : IEntityTypeConfiguration<PetCatalogRecord>
+{
+    public void Configure(EntityTypeBuilder<PetCatalogRecord> catalog)
+    {
+        catalog.ToTable("catalog");
+        catalog.HasKey(c => c.Id);
+        catalog.Property(c => c.Id).ValueGeneratedNever();
+        catalog.Property(c => c.Json).HasColumnType("jsonb");
     }
 }

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, ViewEncapsulation, booleanAttribute, effect, inject, input, output, signal, viewChild } from '@angular/core';
-import { PetAccessory, PetMood, PetSpecies, PetStage, petSvg } from './pet-art';
+import { PetAccessory, PetMood, PetSpecies, PetStage, catalogVersion, petSvg } from './pet-art';
 
 /**
  * Живой питомец: дышит, моргает, следит глазами за указателем, радуется, если погладить (нажать).
@@ -36,6 +36,8 @@ export class PetView {
   /** Без пятна света под питомцем (в комнате на странице питомца свой фон). */
   readonly plain = input(false, { transform: booleanAttribute });
   readonly label = input('');
+  /** Свои цвета поверх окраса — живой предпросмотр в конструкторе окрасов. */
+  readonly colors = input<Readonly<Record<string, string>> | null>(null);
   /** Погладили (нажали). */
   readonly patted = output<void>();
 
@@ -54,7 +56,8 @@ export class PetView {
     // Рисунок собирается только из наших констант (pet-art.ts), пользовательских данных в нём нет, поэтому
     // вставляем его напрямую: [innerHTML] потянул бы в стартовый бандл санитайзер HTML (~7 КБ).
     effect(() => {
-      this.stageEl().nativeElement.innerHTML = petSvg(this.species(), this.palette());
+      catalogVersion();
+      this.stageEl().nativeElement.innerHTML = petSvg(this.species(), this.palette(), this.colors());
     });
   }
 

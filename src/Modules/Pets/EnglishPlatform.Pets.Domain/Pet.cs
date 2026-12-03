@@ -109,9 +109,6 @@ public enum DecorCounter
     GamesPlayed,
 }
 
-/// <summary>Вещь в комнате питомца — достижение за учёбу.</summary>
-public sealed record PetDecor(string Key, DecorCounter Counter, int Target);
-
 /// <summary>
 /// Питомец пользователя (один на пользователя, ключ — id пользователя). Питается угощениями за учёбу:
 /// занятия и просьбы питомца (сыграть в игру, почитать, добавить слова, ответить ему на вопросы).
@@ -139,39 +136,8 @@ public sealed class Pet : Entity<Guid>
     public const int SadAfterDays = 2;
     public const int AwayAfterDays = 5;
 
-    /// <summary>Аксессуары и уровень, с которого они открываются.</summary>
-    public static readonly IReadOnlyDictionary<string, int> Accessories = new Dictionary<string, int>
-    {
-        ["bow"] = 2,
-        ["scarf"] = 3,
-        ["glasses"] = 4,
-        ["hat"] = 5,
-        ["crown"] = 7,
-    };
-
-    /// <summary>Обстановка комнаты в порядке открытия.</summary>
-    public static readonly IReadOnlyList<PetDecor> Decor =
-    [
-        new("rug", DecorCounter.Lessons, 0),
-        new("plant", DecorCounter.Lessons, 1),
-        new("lamp", DecorCounter.Lessons, 5),
-        new("books", DecorCounter.WordsAdded, 20),
-        new("globe", DecorCounter.BestStreak, 3),
-        new("armchair", DecorCounter.TextsRead, 3),
-        new("poster", DecorCounter.QuestsCompleted, 10),
-        new("fishbowl", DecorCounter.QuizCorrect, 30),
-        new("bed", DecorCounter.BestStreak, 7),
-        new("lights", DecorCounter.GamesPlayed, 15),
-        new("trophy", DecorCounter.Lessons, 30),
-    ];
-
-    /// <summary>Окрасы каждого вида (рисунки — на клиенте).</summary>
-    public static readonly IReadOnlyDictionary<PetSpecies, string[]> Palettes = new Dictionary<PetSpecies, string[]>
-    {
-        [PetSpecies.Cat] = ["ginger", "gray", "black", "white", "tabby"],
-        [PetSpecies.Corgi] = ["red", "fawn", "tricolor"],
-        [PetSpecies.Hamster] = ["golden", "white", "gray", "chocolate"],
-    };
+    /// <summary>Обстановка комнаты по умолчанию (настраивается в админке — см. <see cref="PetCatalog"/>).</summary>
+    public static IReadOnlyList<PetDecorDef> Decor => PetCatalog.Default.Decor;
 
     private static readonly PetActivity[] Games = [PetActivity.Match, PetActivity.Blitz, PetActivity.Scramble, PetActivity.Listen, PetActivity.Spell, PetActivity.FindError];
 
@@ -251,7 +217,8 @@ public sealed class Pet : Entity<Guid>
 
     public DateTimeOffset CreatedAt { get; private set; }
 
-    public static bool IsKnownPalette(PetSpecies species, string palette) => Palettes[species].Contains(palette);
+    public static bool IsKnownPalette(PetSpecies species, string palette, PetCatalog? catalog = null) =>
+        (catalog ?? PetCatalog.Default).IsKnownPalette(species, palette);
 
     public static Pet Adopt(Guid userId, PetSpecies species, string palette, string name, DateTimeOffset now) =>
         new(userId, species, palette, name.Trim(), now);
@@ -321,10 +288,13 @@ public sealed class Pet : Entity<Guid>
     /// <summary>Сердечко — не за уровень, а в благодарность за поддержку проекта.</summary>
     public const string SupporterAccessory = "heart";
 
-    public IReadOnlyList<string> UnlockedAccessories => Accessories.Where(a => Level >= a.Value).Select(a => a.Key).ToList();
+    public IReadOnlyList<string> UnlockedAccessories => PetCatalog.Default.AccessoriesFor(Level);
 
-    public IReadOnlyList<string> AccessoriesFor(bool supporter) =>
-        supporter ? [SupporterAccessory, .. UnlockedAccessories] : UnlockedAccessories;
+    public IReadOnlyList<string> AccessoriesFor(bool supporter, PetCatalog? catalog = null)
+    {
+        IReadOnlyList<string> unlocked = (catalog ?? PetCatalog.Default).AccessoriesFor(Level);
+        return supporter ? [SupporterAccessory, .. unlocked] : unlocked;
+    }
 
     public int CounterValue(DecorCounter counter) => counter switch
     {
@@ -505,9 +475,10 @@ public sealed class Pet : Entity<Guid>
 
     public void Rename(string name) => Name = name.Trim();
 
-    public bool Restyle(string palette)
+    public bool Restyle(string palette, PetCatalog? catalog = null)
     {
-        if (!IsKnownPalette(Species, palette))
+        // Свой нынешний окрас можно оставить, даже если администратор его выключил.
+        if (palette != Palette && !IsKnownPalette(Species, palette, catalog))
         {
             return false;
         }
@@ -516,10 +487,26 @@ public sealed class Pet : Entity<Guid>
         return true;
     }
 
-    /// <summary>Надеть аксессуар (null — снять). Только открытые по уровню (и сердечко — тем, кто поддержал проект).</summary>
-    public bool Wear(string? accessory, bool supporter = false)
+    /// <summary>
+    /// Сменить питомца на другого зверька. Уровень, опыт, угощения, достижения и комната остаются — меняется только вид
+    /// и окрас (окрас должен быть у нового вида).
+    /// </summary>
+    public bool ChangeSpecies(PetSpecies species, string palette, PetCatalog? catalog = null)
     {
-        if (accessory is not null && !AccessoriesFor(supporter).Contains(accessory))
+        if (!IsKnownPalette(species, palette, catalog))
+        {
+            return false;
+        }
+
+        Species = species;
+        Palette = palette;
+        return true;
+    }
+
+    /// <summary>Надеть аксессуар (null — снять). Только открытые по уровню (и сердечко — тем, кто поддержал проект).</summary>
+    public bool Wear(string? accessory, bool supporter = false, PetCatalog? catalog = null)
+    {
+        if (accessory is not null && accessory != Accessory && !AccessoriesFor(supporter, catalog).Contains(accessory))
         {
             return false;
         }

@@ -15,12 +15,14 @@ public interface IPetsDb
 {
     DbSet<Pet> Pets { get; }
 
+    DbSet<PetCatalogRecord> Catalog { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }
 
 public sealed record PetQuestDto(string Kind, int Target, int Progress, int Treats, int Xp, bool Done);
 
-public sealed record PetDecorDto(string Key, string Counter, int Target, int Progress, bool Unlocked);
+public sealed record PetDecorDto(string Key, string Counter, int Target, int Progress, bool Unlocked, string Label = "");
 
 public sealed record PetDto(
     string Species,
@@ -75,6 +77,13 @@ public sealed record UpdatePetRequest(
     [property: MaxLength(16)]
     string? Accessory);
 
+/// <summary>Сменить зверька: уровень, угощения, достижения и комната остаются.</summary>
+public sealed record ChangePetSpeciesRequest(
+    PetSpecies Species,
+    [property: Required(ErrorMessage = "Выберите окрас")]
+    [property: MaxLength(Pet.MaxPaletteLength)]
+    string Palette);
+
 /// <summary>Сделанное в приложении дело, о котором сообщает клиент: игра, прочитанный текст.</summary>
 public sealed record PetActivityRequest(PetActivity Activity);
 
@@ -111,7 +120,7 @@ public sealed class PetDays(IUserLearningSettings settings, TimeProvider time)
 }
 
 /// <summary>Питомец текущего пользователя: завести, покормить, погладить, ответить на его вопросы, отчитаться о деле.</summary>
-public sealed class PetService(IPetsDb db, ICurrentUser currentUser, IEventBus eventBus, PetDays days)
+public sealed class PetService(IPetsDb db, ICurrentUser currentUser, IEventBus eventBus, PetDays days, PetCatalogs catalogs)
 {
     public async Task<PetDto?> GetAsync(CancellationToken cancellationToken)
     {
@@ -130,7 +139,7 @@ public sealed class PetService(IPetsDb db, ICurrentUser currentUser, IEventBus e
             await db.SaveChangesAsync(cancellationToken); // новые просьбы на новый день
         }
 
-        return ToDto(pet, now, today, supporter);
+        return ToDto(pet, now, today, await catalogs.GetAsync(cancellationToken), supporter);
     }
 
     public async Task<Result<PetDto>> AdoptAsync(AdoptPetRequest request, CancellationToken cancellationToken)
@@ -141,7 +150,8 @@ public sealed class PetService(IPetsDb db, ICurrentUser currentUser, IEventBus e
             return PetErrors.AlreadyAdopted;
         }
 
-        if (!Pet.IsKnownPalette(request.Species, request.Palette))
+        PetCatalog catalog = await catalogs.GetAsync(cancellationToken);
+        if (!catalog.IsKnownPalette(request.Species, request.Palette))
         {
             return PetErrors.UnknownPalette;
         }
@@ -158,7 +168,7 @@ public sealed class PetService(IPetsDb db, ICurrentUser currentUser, IEventBus e
         db.Pets.Add(pet);
         await db.SaveChangesAsync(cancellationToken);
         await eventBus.PublishAsync(new PetAdopted(userId, request.Species.ToString(), now), cancellationToken);
-        return ToDto(pet, now, today, supporter);
+        return ToDto(pet, now, today, catalog, supporter);
     }
 
     public async Task<Result<PetDto>> UpdateAsync(UpdatePetRequest request, CancellationToken cancellationToken)
@@ -174,21 +184,40 @@ public sealed class PetService(IPetsDb db, ICurrentUser currentUser, IEventBus e
             return PetErrors.EmptyName;
         }
 
-        if (!pet.Restyle(request.Palette))
+        PetCatalog catalog = await catalogs.GetAsync(cancellationToken);
+        if (!pet.Restyle(request.Palette, catalog))
         {
             return PetErrors.UnknownPalette;
         }
 
         DateTimeOffset now = days.Now;
         (DateOnly today, bool supporter) = await days.UserDayAsync(pet.Id, now, cancellationToken);
-        if (!pet.Wear(string.IsNullOrWhiteSpace(request.Accessory) ? null : request.Accessory, supporter))
+        if (!pet.Wear(string.IsNullOrWhiteSpace(request.Accessory) ? null : request.Accessory, supporter, catalog))
         {
             return PetErrors.LockedAccessory;
         }
 
         pet.Rename(request.Name);
         await db.SaveChangesAsync(cancellationToken);
-        return ToDto(pet, now, today, supporter);
+        return ToDto(pet, now, today, catalog, supporter);
+    }
+
+    public async Task<Result<PetDto>> ChangeSpeciesAsync(ChangePetSpeciesRequest request, CancellationToken cancellationToken)
+    {
+        Pet? pet = await FindAsync(cancellationToken);
+        if (pet is null)
+        {
+            return PetErrors.NotFound;
+        }
+
+        PetCatalog catalog = await catalogs.GetAsync(cancellationToken);
+        if (!pet.ChangeSpecies(request.Species, request.Palette, catalog))
+        {
+            return PetErrors.UnknownPalette;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return await DtoAsync(pet, days.Now, cancellationToken);
     }
 
     public async Task<Result<PetDto>> FeedAsync(CancellationToken cancellationToken)
@@ -224,7 +253,7 @@ public sealed class PetService(IPetsDb db, ICurrentUser currentUser, IEventBus e
         (DateOnly today, bool supporter) = await days.UserDayAsync(pet.Id, now, cancellationToken);
         PetActionResult result = pet.Pat(today, now);
         await db.SaveChangesAsync(cancellationToken);
-        return result == PetActionResult.Away ? PetErrors.Away : ToDto(pet, now, today, supporter);
+        return result == PetActionResult.Away ? PetErrors.Away : ToDto(pet, now, today, await catalogs.GetAsync(cancellationToken), supporter);
     }
 
     /// <summary>Клиент сообщает о сделанном: сыграл в игру, дочитал текст. Занятия и новые слова засчитываются сами.</summary>
@@ -253,13 +282,13 @@ public sealed class PetService(IPetsDb db, ICurrentUser currentUser, IEventBus e
         (DateOnly today, bool supporter) = await days.UserDayAsync(pet.Id, now, cancellationToken);
         IReadOnlyList<PetQuest> completed = action(pet, today, now);
         await db.SaveChangesAsync(cancellationToken);
-        return new PetProgressDto(ToDto(pet, now, today, supporter), completed.Select(ToDto).ToList());
+        return new PetProgressDto(ToDto(pet, now, today, await catalogs.GetAsync(cancellationToken), supporter), completed.Select(ToDto).ToList());
     }
 
     private async Task<PetDto> DtoAsync(Pet pet, DateTimeOffset now, CancellationToken cancellationToken)
     {
         (DateOnly today, bool supporter) = await days.UserDayAsync(pet.Id, now, cancellationToken);
-        return ToDto(pet, now, today, supporter);
+        return ToDto(pet, now, today, await catalogs.GetAsync(cancellationToken), supporter);
     }
 
     private Task<Pet?> FindAsync(CancellationToken cancellationToken) =>
@@ -267,7 +296,7 @@ public sealed class PetService(IPetsDb db, ICurrentUser currentUser, IEventBus e
 
     public static PetQuestDto ToDto(PetQuest q) => new(q.Kind.ToString(), q.Target, q.Progress, q.Treats, q.Xp, q.Done);
 
-    public static PetDto ToDto(Pet pet, DateTimeOffset now, DateOnly today, bool supporter = false)
+    public static PetDto ToDto(Pet pet, DateTimeOffset now, DateOnly today, PetCatalog catalog, bool supporter = false)
     {
         int level = pet.Level;
         return new PetDto(
@@ -297,12 +326,12 @@ public sealed class PetService(IPetsDb db, ICurrentUser currentUser, IEventBus e
             pet.GamesPlayed,
             pet.QuestsCompleted,
             pet.QuestDay == today ? pet.Quests.Select(ToDto).ToList() : [],
-            Pet.Decor.Select(d =>
+            catalog.EnabledDecor.Select(d =>
             {
                 int progress = pet.CounterValue(d.Counter);
-                return new PetDecorDto(d.Key, d.Counter.ToString(), d.Target, Math.Min(progress, d.Target), progress >= d.Target);
+                return new PetDecorDto(d.Key, d.Counter.ToString(), d.Target, Math.Min(progress, d.Target), progress >= d.Target, d.Label);
             }).ToList(),
-            pet.AccessoriesFor(supporter),
+            pet.AccessoriesFor(supporter, catalog),
             pet.CreatedAt);
     }
 }

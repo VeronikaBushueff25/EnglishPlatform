@@ -198,6 +198,12 @@ export const routes: Routes = [
     ],
   },
   {
+    path: 'admin/pets',
+    canActivate: [adminGuard],
+    title: 'Питомцы',
+    loadComponent: () => import('./features/admin/pets/admin-pets').then((m) => m.AdminPets),
+  },
+  {
     path: 'admin/placement',
     canActivate: [adminGuard],
     children: [

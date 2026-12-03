@@ -7,7 +7,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
   imports: [RouterLink, RouterLinkActive],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <nav class="bg-muted grid grid-cols-3 gap-1 rounded-3xl p-1 text-xs font-medium sm:grid-cols-4 sm:text-sm lg:grid-cols-8 lg:rounded-full" aria-label="Разделы админки">
+    <nav class="bg-muted grid grid-cols-3 gap-1 rounded-3xl p-1 text-xs font-medium sm:grid-cols-5 sm:text-sm lg:grid-cols-9 lg:rounded-full" aria-label="Разделы админки">
       @for (item of items; track item.link) {
         <a
           [routerLink]="item.link"
@@ -30,5 +30,6 @@ export class AdminNav {
     { link: '/admin/find-error', label: 'Найди ошибку' },
     { link: '/admin/placement', label: 'Тест уровня' },
     { link: '/admin/reading', label: 'Тексты' },
+    { link: '/admin/pets', label: 'Питомцы' },
   ];
 }

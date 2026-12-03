@@ -142,6 +142,27 @@ namespace EnglishPlatform.Pets.Infrastructure.Persistence.Migrations
                     b.ToTable("pets", "pets");
                 });
 
+            modelBuilder.Entity("EnglishPlatform.Pets.Domain.PetCatalogRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Json")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("json");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_catalog");
+
+                    b.ToTable("catalog", "pets");
+                });
+
             modelBuilder.Entity("EnglishPlatform.Pets.Domain.Pet", b =>
                 {
                     b.OwnsMany("EnglishPlatform.Pets.Domain.PetQuest", "Quests", b1 =>

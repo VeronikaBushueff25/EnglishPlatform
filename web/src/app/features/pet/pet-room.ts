@@ -45,6 +45,18 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
       <rect y="166" width="400" height="7" fill="var(--board)" />
       <rect y="172" width="400" height="3" fill="var(--shade)" />
 
+      <!-- Коврик и лежанка — на полу, под мебелью -->
+      @if (has('rug')) {
+        <ellipse cx="206" cy="232" rx="112" ry="22" fill="#a99cff" opacity=".55" />
+        <ellipse cx="206" cy="232" rx="92" ry="16" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 5" opacity=".7" />
+      }
+
+      <!-- Лежанка -->
+      @if (has('bed')) {
+        <ellipse cx="206" cy="230" rx="64" ry="15" fill="#7c6cf2" />
+        <ellipse cx="206" cy="226" rx="52" ry="10" fill="#b8adff" />
+      }
+
       <!-- Окно с занавесками -->
       <g>
         <rect x="26" y="26" width="92" height="88" rx="6" fill="url(#room-sky)" stroke="#fff" stroke-width="5" />
@@ -57,9 +69,9 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
         }
         <path d="M72 26 V114 M26 70 H118" stroke="#fff" stroke-width="4" />
         <path d="M16 18 H128" stroke="#9a86d8" stroke-width="4" stroke-linecap="round" />
-        <path d="M18 20 C 24 50, 20 90, 30 122 L 16 122 Z" fill="#b9a6ee" opacity=".9" />
-        <path d="M126 20 C 120 50, 124 90, 114 122 L 128 122 Z" fill="#b9a6ee" opacity=".9" />
         <rect x="20" y="114" width="104" height="6" rx="3" fill="var(--board)" />
+        <path d="M18 20 C 24 50, 20 90, 30 122 L 16 122 Z" fill="#b9a6ee" />
+        <path d="M126 20 C 120 50, 124 90, 114 122 L 128 122 Z" fill="#b9a6ee" />
       </g>
 
       <!-- Гирлянда -->
@@ -130,18 +142,6 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
           <path d="M30 224 v10 M94 224 v10" stroke="#8a4a3a" stroke-width="4" stroke-linecap="round" />
           <rect x="50" y="182" width="22" height="9" rx="2" fill="#5b8def" transform="rotate(-8 61 186)" />
         </g>
-      }
-
-      <!-- Коврик -->
-      @if (has('rug')) {
-        <ellipse cx="206" cy="232" rx="112" ry="22" fill="#a99cff" opacity=".55" />
-        <ellipse cx="206" cy="232" rx="92" ry="16" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 5" opacity=".7" />
-      }
-
-      <!-- Лежанка -->
-      @if (has('bed')) {
-        <ellipse cx="206" cy="230" rx="64" ry="15" fill="#7c6cf2" />
-        <ellipse cx="206" cy="226" rx="52" ry="10" fill="#b8adff" />
       }
 
       <!-- Аквариум на табурете -->

@@ -4,6 +4,8 @@
  * Все строки здесь — наши константы, без пользовательских данных: их можно вставлять как HTML.
  */
 
+import { signal } from '@angular/core';
+
 export type PetSpecies = 'cat' | 'corgi' | 'hamster';
 export type PetMood = 'idle' | 'happy' | 'eating' | 'hungry' | 'sad' | 'sleeping' | 'playing' | 'walking' | 'away';
 export type PetStage = 'baby' | 'teen' | 'adult';
@@ -43,10 +45,30 @@ export const PALETTES: Record<PetSpecies, Record<string, PetPalette>> = {
   },
 };
 
+/**
+ * Окрасы, которые можно выбрать (без выключенных администратором); выключенные остаются в PALETTES,
+ * чтобы питомцы с ними рисовались как прежде.
+ */
+export const PALETTE_CHOICES: Record<PetSpecies, string[]> = {
+  cat: Object.keys(PALETTES.cat),
+  corgi: Object.keys(PALETTES.corgi),
+  hamster: Object.keys(PALETTES.hamster),
+};
+
+/** Встроенные окрасы (до правок из админки): их можно выключить, но не удалить. */
+export const BUILT_IN_PALETTES: Record<PetSpecies, readonly string[]> = {
+  cat: Object.keys(PALETTES.cat),
+  corgi: Object.keys(PALETTES.corgi),
+  hamster: Object.keys(PALETTES.hamster),
+};
+
+/** Меняется, когда пришёл каталог с сервера, — рисунки с новыми цветами перерисовываются. */
+export const catalogVersion = signal(0);
+
 export const SPECIES_LABELS: Record<PetSpecies, string> = { cat: 'Котик', corgi: 'Корги', hamster: 'Хомяк' };
 
 /** Аксессуары и уровень, с которого открываются (те же числа, что на сервере). */
-export const ACCESSORIES: Record<PetAccessory, { label: string; level: number }> = {
+export const ACCESSORIES: Record<PetAccessory, { label: string; level: number; enabled?: boolean }> = {
   // Сердечко — не за уровень, а в благодарность за поддержку проекта (level 0 — особый случай).
   heart: { label: 'Сердечко', level: 0 },
   bow: { label: 'Бантик', level: 2 },
@@ -82,13 +104,14 @@ interface Anchors {
   top: [number, number];
   bow: [number, number];
   eyes: [number, number, number, number];
-  neck: [number, number];
+  /** Шарф: высота шеи, полуширина, толщина, изгиб (1 — как у котика) и насколько низ шире верха (по фигуре). */
+  neck: [number, number, number, number, number];
 }
 
 const ANCHORS: Record<PetSpecies, Anchors> = {
-  cat: { top: [100, 48], bow: [128, 54], eyes: [78, 122, 92, 10], neck: [134, 34] },
-  corgi: { top: [100, 46], bow: [124, 52], eyes: [76, 124, 90, 9], neck: [136, 36] },
-  hamster: { top: [100, 68], bow: [126, 74], eyes: [80, 120, 98, 7.5], neck: [134, 40] },
+  cat: { top: [100, 48], bow: [128, 54], eyes: [78, 122, 92, 10], neck: [134, 34, 1, 1, 6] },
+  corgi: { top: [100, 46], bow: [124, 52], eyes: [76, 124, 90, 9], neck: [136, 37, 1.05, 1, 3] },
+  hamster: { top: [100, 68], bow: [126, 74], eyes: [80, 120, 98, 7.5], neck: [130, 69, 1.35, 0.6, 0] },
 };
 
 /** Глаза: открытые (со зрачком и бликом), «счастливые» дуги, закрытые (сон). */
@@ -159,13 +182,18 @@ function headAccessories(species: PetSpecies): string {
     </g>`;
 }
 
+/** Шарф по размеру зверька: ширина — по шее, толщина и хвостик растут вместе с ним. */
 function scarf(species: PetSpecies): string {
-  const [y, w] = ANCHORS[species].neck;
+  const [y, w, k, sag, flare] = ANCHORS[species].neck;
+  const f = (v: number) => +v.toFixed(1);
+  const tail = f(112 + (w - 34) * 0.6); // у хомяка хвостик правее, чтобы не прятался за лапками
+  const edge = f(y + 9 * k);
+  const stripe = f(9 * k);
   return `
     <g class="acc acc-scarf">
-      <path d="M${112} ${y + 4} l4 26 l11 -3 l-5 -25 Z" fill="#E5484D" stroke="#9E2A2E" stroke-width="2" stroke-linejoin="round"/>
-      <path d="M${100 - w} ${y - 2} Q100 ${y + 12} ${100 + w} ${y - 2} L${100 + w - 2} ${y + 9} Q100 ${y + 23} ${100 - w + 2} ${y + 9} Z" fill="#E5484D" stroke="#9E2A2E" stroke-width="2" stroke-linejoin="round"/>
-      <path d="M${100 - w + 12} ${y + 6} l0 9 M${100 - 6} ${y + 9} l0 9 M${100 + w - 16} ${y + 6} l0 9" stroke="#FFD9D9" stroke-width="3" stroke-linecap="round"/>
+      <path d="M${tail} ${y + 4} l${f(4 * k)} ${f(26 * k)} l${f(11 * k)} ${f(-3 * k)} l${f(-5 * k)} ${f(-25 * k)} Z" fill="#E5484D" stroke="#9E2A2E" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M${100 - w} ${y - 2} Q100 ${f(y + 12 * sag)} ${100 + w} ${y - 2} L${100 + w - 2 + flare} ${edge} Q100 ${f(y + 9 * k + 14 * sag)} ${100 - w + 2 - flare} ${edge} Z" fill="#E5484D" stroke="#9E2A2E" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M${f(100 - w * 0.65)} ${f(y + 5 * k)} l0 ${stripe} M${100 - 6} ${f(y + 4 * k + 5 * sag)} l0 ${stripe} M${f(100 + w * 0.55)} ${f(y + 5 * k)} l0 ${stripe}" stroke="#FFD9D9" stroke-width="${f(3 * k)}" stroke-linecap="round"/>
     </g>`;
 }
 
@@ -250,7 +278,6 @@ function hamster(): string {
   <g class="body">
     <path d="M100 66 C 146 66, 168 100, 166 136 C 164 168, 136 184, 100 184 C 64 184, 36 168, 34 136 C 32 100, 54 66, 100 66 Z" fill="var(--fur)" ${O}/>
     <path d="M100 116 C 128 116, 144 136, 142 156 C 140 176, 122 184, 100 184 C 78 184, 60 176, 58 156 C 56 136, 72 116, 100 116 Z" fill="var(--belly)"/>
-    ${scarf('hamster')}
   </g>
   <g class="paw paw-l"><ellipse cx="78" cy="183" rx="11" ry="6" fill="var(--inner)" ${O}/></g>
   <g class="paw paw-r"><ellipse cx="122" cy="183" rx="11" ry="6" fill="var(--inner)" ${O}/></g>
@@ -276,6 +303,7 @@ function hamster(): string {
     </g>
     ${headAccessories('hamster')}
   </g>
+  ${scarf('hamster')}
   <g class="hands">
     <g class="seed"><ellipse cx="100" cy="140" rx="9" ry="12" fill="#F6E7BC" stroke="#8A6A2B" stroke-width="2"/><path d="M100 131 v18" stroke="#8A6A2B" stroke-width="1.6" opacity=".55"/></g>
     <ellipse class="hand hand-l" cx="88" cy="150" rx="8" ry="6" fill="var(--inner)" ${O}/>
@@ -286,8 +314,11 @@ function hamster(): string {
 const DRAW: Record<PetSpecies, () => string> = { cat, corgi, hamster };
 
 /** Сцена: тень, питомец, миска перед ним (с кормом и крошками), мячик, эффекты. */
-export function petSvg(species: PetSpecies, palette: string): string {
-  const p = PALETTES[species][palette] ?? Object.values(PALETTES[species])[0];
+export function petSvg(species: PetSpecies, palette: string, colors?: Readonly<Record<string, string>> | null): string {
+  const base = PALETTES[species][palette] ?? Object.values(PALETTES[species])[0];
+  // Цвета из конструктора окрасов в админке — только #RRGGBB и transparent, поэтому их можно вставлять в style.
+  const safe = Object.fromEntries(Object.entries(colors ?? {}).filter(([k, v]) => k in base && /^(#[0-9a-fA-F]{6}|transparent)$/.test(v)));
+  const p = { ...base, ...safe };
   const vars = Object.entries(p)
     .filter(([k]) => k !== 'label')
     .map(([k, v]) => `--${k}:${v}`)

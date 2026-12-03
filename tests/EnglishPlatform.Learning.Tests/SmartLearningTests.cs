@@ -17,7 +17,7 @@ public sealed class SmartLearningTests
 
     private static readonly FakeFrequency Frequency = new(new()
     {
-        ["house"] = 5.4, ["kettle"] = 3.5, ["give"] = 6.1, ["up"] = 6.6, ["decide"] = 4.9, ["abandon"] = 4.0,
+        ["house"] = 5.4, ["kettle"] = 3.5, ["give"] = 6.1, ["up"] = 6.6, ["decide"] = 5.2, ["abandon"] = 4.0,
     });
 
     private static Lexeme Word(string text, CefrLevel level, params Guid[] categories) =>
@@ -49,6 +49,7 @@ public sealed class SmartLearningTests
             .ToList();
 
         // Частое своего уровня — первым; ходовое слово следующего уровня — раньше редких своего.
+        // Частоты разнесены больше, чем на разброс ±0.15 у каждого слова, иначе порядок зависел бы от случайного id.
         ordered.ShouldBe(["decide", "house", "abandon", "kettle"]);
 
         // Тема из целей поднимает слово.

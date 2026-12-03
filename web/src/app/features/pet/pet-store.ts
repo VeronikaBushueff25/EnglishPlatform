@@ -7,13 +7,17 @@ import { patPet } from '../../core/api/fn/pet/pat-pet';
 import { answerPetQuiz } from '../../core/api/fn/pet/answer-pet-quiz';
 import { recordPetActivity } from '../../core/api/fn/pet/record-pet-activity';
 import { updatePet } from '../../core/api/fn/pet/update-pet';
+import { changePetSpecies } from '../../core/api/fn/pet/change-pet-species';
+import { getPetCatalog } from '../../core/api/fn/pet/get-pet-catalog';
+import { ChangePetSpeciesRequest } from '../../core/api/models/change-pet-species-request';
+import { PetCatalogDto } from '../../core/api/models/pet-catalog-dto';
 import { AdoptPetRequest } from '../../core/api/models/adopt-pet-request';
 import { PetActivity } from '../../core/api/models/pet-activity';
 import { PetDto } from '../../core/api/models/pet-dto';
 import { PetProgressDto } from '../../core/api/models/pet-progress-dto';
 import { PetQuestDto } from '../../core/api/models/pet-quest-dto';
 import { UpdatePetRequest } from '../../core/api/models/update-pet-request';
-import { PetMood, PetStage } from './pet-art';
+import { ACCESSORIES, PALETTES, PALETTE_CHOICES, PetAccessory, PetMood, PetPalette, PetSpecies, PetStage, catalogVersion, toSpecies } from './pet-art';
 
 const ROAM_KEY = 'owlish-pet-roam';
 
@@ -38,11 +42,19 @@ export class PetStore {
   /** Гуляет ли питомец по остальным страницам. */
   readonly roaming = signal(readRoam());
 
+  private catalogLoaded = false;
+
   load(force = false): Promise<void> {
     if (!force && this.pet() !== undefined) return Promise.resolve();
-    this.loading ??= this.api
-      .invoke(getMyPet)
-      .then((r) => this.pet.set(r.pet ?? null))
+    // Каталог (окрасы и названия из админки) — до питомца, чтобы он сразу нарисовался своими цветами.
+    const catalog = this.catalogLoaded
+      ? Promise.resolve()
+      : this.api.invoke(getPetCatalog).then((c) => {
+          applyCatalog(c);
+          this.catalogLoaded = true;
+        }, () => undefined);
+    this.loading ??= Promise.all([this.api.invoke(getMyPet), catalog])
+      .then(([r]) => this.pet.set(r.pet ?? null))
       .catch(() => {
         if (this.pet() === undefined) this.pet.set(null);
       })
@@ -56,6 +68,11 @@ export class PetStore {
 
   async update(body: UpdatePetRequest): Promise<PetDto> {
     return this.keep(await this.api.invoke(updatePet, { body }));
+  }
+
+  /** Сменить зверька — уровень, угощения и комната остаются. */
+  async changeSpecies(body: ChangePetSpeciesRequest): Promise<PetDto> {
+    return this.keep(await this.api.invoke(changePetSpecies, { body }));
   }
 
   async feed(): Promise<PetDto> {
@@ -278,4 +295,26 @@ export function petLine(pet: PetDto, words: PetWord[], tick: number, now = new D
     lines.push(SUPPORT_LINES[Math.floor(day / SUPPORT_EVERY_DAYS) % SUPPORT_LINES.length]);
   }
   return lines[tick % lines.length] ?? { text: 'Привет!' };
+}
+
+/**
+ * Применяет каталог с сервера: цвета и названия окрасов (и новые окрасы), названия и уровни аксессуаров,
+ * названия вещей комнаты. Выключенные окрасы остаются для рисования, но не предлагаются в выборе.
+ */
+export function applyCatalog(catalog: PetCatalogDto): void {
+  for (const group of catalog.species) {
+    const species: PetSpecies = toSpecies(group.species);
+    const choices: string[] = [];
+    for (const p of group.palettes) {
+      PALETTES[species][p.key] = { ...(PALETTES[species][p.key] ?? {}), ...p.colors, label: p.label } as PetPalette;
+      if (p.enabled !== false) choices.push(p.key);
+    }
+    if (choices.length > 0) PALETTE_CHOICES[species] = choices;
+  }
+  for (const a of catalog.accessories) {
+    const known = ACCESSORIES[a.key as PetAccessory];
+    if (known) Object.assign(known, { label: a.label, level: a.level, enabled: a.enabled !== false });
+  }
+  for (const d of catalog.decor) DECOR[d.key] = d.label;
+  catalogVersion.update((v) => v + 1);
 }

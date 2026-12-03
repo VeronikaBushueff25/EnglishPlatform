@@ -4,6 +4,7 @@
 export interface PetDecorDto {
   counter: string;
   key: string;
+  label?: string;
   progress: (number | string);
   target: (number | string);
   unlocked: boolean;
