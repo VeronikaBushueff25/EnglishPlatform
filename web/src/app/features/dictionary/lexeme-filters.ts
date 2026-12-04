@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, model, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, booleanAttribute, computed, inject, input, model, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideSearch, lucideX } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { CategoryDto } from '../../core/api/models/category-dto';
+import { LexemeSort } from '../../core/api/models/lexeme-sort';
 import { LexemeType } from '../../core/api/models/lexeme-type';
 import { CEFR_LEVELS, CefrLevelValue, LEXEME_TYPES, LEXEME_TYPE_LABELS } from './vocabulary-labels';
 
@@ -17,9 +18,19 @@ export interface LexemeFilterValue {
   /** 'none' — только слова без уровня. */
   level: CefrLevelValue | 'none' | '';
   categoryId: string;
+  /** Порядок общей базы; в личном словаре не используется. */
+  sort: NonNullable<LexemeSort>;
 }
 
-export const EMPTY_FILTER: LexemeFilterValue = { search: '', type: '', level: '', categoryId: '' };
+export const EMPTY_FILTER: LexemeFilterValue = { search: '', type: '', level: '', categoryId: '', sort: 'Popular' };
+
+/** Варианты порядка общей базы. По умолчанию — сначала самые употребительные слова. */
+export const LEXEME_SORTS: { value: NonNullable<LexemeSort>; label: string }[] = [
+  { value: 'Popular', label: 'Сначала популярные' },
+  { value: 'Alphabet', label: 'По алфавиту' },
+  { value: 'Level', label: 'По уровню' },
+  { value: 'Newest', label: 'Сначала новые' },
+];
 
 /** Параметры запроса списка из значений фильтров. */
 export function filterQuery(f: LexemeFilterValue) {
@@ -53,7 +64,15 @@ export function filterQuery(f: LexemeFilterValue) {
         />
       </div>
 
-      <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div class="grid grid-cols-2 gap-2" [class.sm:grid-cols-3]="!sortable()" [class.sm:grid-cols-4]="sortable()">
+        @if (sortable()) {
+          <hlm-native-select class="w-full" selectClass="h-10" aria-label="Порядок" [value]="value().sort" (valueChange)="patch({ sort: $any($event || 'Popular') })">
+            @for (sort of sorts; track sort.value) {
+              <option [value]="sort.value">{{ sort.label }}</option>
+            }
+          </hlm-native-select>
+        }
+
         <hlm-native-select class="w-full" selectClass="h-10" aria-label="Тип" [value]="value().type" (valueChange)="patch({ type: $any($event ?? '') })">
           <option value="">Все типы</option>
           @for (type of types; track type) {
@@ -71,7 +90,8 @@ export function filterQuery(f: LexemeFilterValue) {
 
         @if (categories().length > 0) {
           <hlm-native-select
-            class="col-span-2 w-full sm:col-span-1"
+            class="w-full sm:col-span-1"
+            [class.col-span-2]="!sortable()"
             selectClass="h-10"
             aria-label="Категория"
             [value]="value().categoryId"
@@ -98,6 +118,10 @@ export class LexemeFilters {
   readonly value = model<LexemeFilterValue>(EMPTY_FILTER);
   readonly categories = input<CategoryDto[]>([]);
   readonly placeholder = input('Слово или перевод');
+  /** Показывать выбор порядка (только для общей базы). */
+  readonly sortable = input(false, { transform: booleanAttribute });
+
+  protected readonly sorts = LEXEME_SORTS;
 
   protected readonly types = LEXEME_TYPES;
   protected readonly typeLabels = LEXEME_TYPE_LABELS;
@@ -107,7 +131,7 @@ export class LexemeFilters {
   protected readonly text = signal('');
   protected readonly active = computed(() => {
     const v = this.value();
-    return !!(v.search || v.type || v.level || v.categoryId || this.text());
+    return !!(v.search || v.type || v.level || v.categoryId || v.sort !== 'Popular' || this.text());
   });
 
   private timer: ReturnType<typeof setTimeout> | undefined;

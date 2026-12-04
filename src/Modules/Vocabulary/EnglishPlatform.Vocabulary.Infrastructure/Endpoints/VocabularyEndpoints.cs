@@ -23,9 +23,10 @@ internal static class VocabularyEndpoints
     {
         RouteGroupBuilder lexemes = api.MapGroup("/lexemes").WithTags("Vocabulary").RequireAuthorization();
 
-        lexemes.MapGet("/", async (string? search, LexemeType? type, CefrLevel? level, Guid? categoryId, bool? noLevel, int? page, int? pageSize,
-                    LexemeCatalog catalog, CancellationToken ct) =>
-                TypedResults.Ok(await catalog.SearchAsync(new LexemeFilter(search, type, level, categoryId, noLevel ?? false), Page(page, pageSize), ct)))
+        lexemes.MapGet("/", async (string? search, LexemeType? type, CefrLevel? level, Guid? categoryId, bool? noLevel, LexemeSort? sort, int? page,
+                    int? pageSize, LexemeCatalog catalog, CancellationToken ct) =>
+                TypedResults.Ok(await catalog.SearchAsync(
+                    new LexemeFilter(search, type, level, categoryId, noLevel ?? false, sort ?? LexemeSort.Popular), Page(page, pageSize), ct)))
             .WithName("ListLexemes");
 
         lexemes.MapGet("/{id:guid}", async (Guid id, LexemeCatalog catalog, CancellationToken ct) =>

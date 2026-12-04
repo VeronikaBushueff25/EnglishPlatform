@@ -59,7 +59,29 @@ public sealed record MyWordDto(
     DateTimeOffset AddedAt);
 
 /// <summary>Фильтр списка слов. <c>NoLevel</c> — только слова без уровня (чтобы проставить его).</summary>
-public sealed record LexemeFilter(string? Search, LexemeType? Type, CefrLevel? Level, Guid? CategoryId, bool NoLevel = false);
+/// <summary>Порядок слов в общей базе.</summary>
+public enum LexemeSort
+{
+    /// <summary>Сначала самые употребительные.</summary>
+    Popular,
+
+    /// <summary>По алфавиту.</summary>
+    Alphabet,
+
+    /// <summary>По уровню: A1 → C2, внутри уровня — популярные первыми.</summary>
+    Level,
+
+    /// <summary>Сначала недавно добавленные.</summary>
+    Newest,
+}
+
+public sealed record LexemeFilter(
+    string? Search,
+    LexemeType? Type,
+    CefrLevel? Level,
+    Guid? CategoryId,
+    bool NoLevel = false,
+    LexemeSort Sort = LexemeSort.Popular);
 
 /// <summary>
 /// Добавление в личный словарь: либо <c>LexemeId</c> слова общей базы, либо своё слово (текст и хотя бы один перевод).

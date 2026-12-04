@@ -30,7 +30,7 @@ describe('LexemeFilters', () => {
   });
 
   it('resets every filter at once', () => {
-    fixture.componentInstance.value.set({ search: 'x', type: 'Idiom', level: 'B2', categoryId: '1' });
+    fixture.componentInstance.value.set({ search: 'x', type: 'Idiom', level: 'B2', categoryId: '1', sort: 'Alphabet' });
     fixture.detectChanges();
 
     const reset = [...fixture.nativeElement.querySelectorAll('button')].find((b: HTMLButtonElement) =>

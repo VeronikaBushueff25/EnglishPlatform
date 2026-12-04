@@ -76,7 +76,7 @@ const PAGE_SIZE = 30;
         (confirmed)="publishMyWords()"
       />
 
-      <app-lexeme-filters [(value)]="filter" [categories]="categoryList()" />
+      <app-lexeme-filters [(value)]="filter" [categories]="categoryList()" sortable />
 
       @if (loadError(); as message) {
         <app-error-alert [message]="message" />
@@ -182,7 +182,7 @@ export class AdminLexemes {
   protected readonly categoryList = computed(() => (this.categories.hasValue() ? this.categories.value() : []));
 
   protected readonly lexemes = resource({
-    params: () => ({ ...filterQuery(this.filter()), page: this.page(), pageSize: PAGE_SIZE }),
+    params: () => ({ ...filterQuery(this.filter()), sort: this.filter().sort, page: this.page(), pageSize: PAGE_SIZE }),
     loader: ({ params }) => this.api.invoke(listLexemes, params),
   });
 

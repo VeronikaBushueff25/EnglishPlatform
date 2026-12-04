@@ -103,6 +103,10 @@ namespace EnglishPlatform.Vocabulary.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<double>("Frequency")
+                        .HasColumnType("double precision")
+                        .HasColumnName("frequency");
+
                     b.Property<string>("Level")
                         .HasMaxLength(2)
                         .HasColumnType("character varying(2)")
@@ -164,6 +168,9 @@ namespace EnglishPlatform.Vocabulary.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_lexemes_category_ids");
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("CategoryIds"), "gin");
+
+                    b.HasIndex("Frequency")
+                        .HasDatabaseName("ix_lexemes_frequency");
 
                     b.HasIndex("Level")
                         .HasDatabaseName("ix_lexemes_level");

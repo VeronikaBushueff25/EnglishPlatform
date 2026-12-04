@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace EnglishPlatform.Vocabulary.Infrastructure.Persistence;
 
-public sealed class VocabularyDb(DbContextOptions<VocabularyDb> options) : ModuleDbContext(options), IVocabularyDb
+public sealed class VocabularyDb(DbContextOptions<VocabularyDb> options, IWordFrequency? frequency = null) : ModuleDbContext(options), IVocabularyDb
 {
     public const string SchemaName = "vocabulary";
 
@@ -23,6 +23,26 @@ public sealed class VocabularyDb(DbContextOptions<VocabularyDb> options) : Modul
     public DbSet<ReadingText> ReadingTexts => Set<ReadingText>();
 
     public DbSet<ReadingTextRead> ReadingTextReads => Set<ReadingTextRead>();
+
+    /// <summary>Перед сохранением считаем частотность новых слов и слов, у которых поменялся текст.</summary>
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        if (frequency is not null)
+        {
+            foreach (var entry in ChangeTracker.Entries<Lexeme>())
+            {
+                bool changed = entry.State == EntityState.Added
+                    || (entry.State == EntityState.Modified && entry.Property(l => l.NormalizedText).IsModified)
+                    || (entry.State != EntityState.Deleted && entry.Entity.Frequency == 0);
+                if (changed)
+                {
+                    entry.Entity.SetFrequency(WordFrequencies.Of(frequency, entry.Entity.NormalizedText));
+                }
+            }
+        }
+
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
 }
 
 internal sealed class ReadingTextConfiguration : IEntityTypeConfiguration<ReadingText>
@@ -88,6 +108,7 @@ internal sealed class LexemeConfiguration : IEntityTypeConfiguration<Lexeme>
         lexeme.HasIndex(l => l.Level);
         lexeme.Property(l => l.Source).HasConversion<string>().HasMaxLength(16).HasDefaultValue(LexemeSource.Manual).HasSentinel((LexemeSource)(-1));
         lexeme.HasIndex(l => l.NeedsReview).HasFilter("needs_review");
+        lexeme.HasIndex(l => l.Frequency);
     }
 }
 

@@ -29,6 +29,7 @@ public sealed class VocabularyModule : IModule
         services.AddScoped<IStarterWords, StarterWords>();
         services.AddScoped<IModuleInitializer, VocabularyInitializer>();
         services.AddScoped<IModuleInitializer, ReadingSeed>();
+        services.AddScoped<IModuleInitializer, LexemeFrequencyBackfill>();
         services.AddSingleton<IWordFrequency, WordFrequencyResource>();
 
         // Озвучка на сервере (Piper). Без Speech:PiperPath выключена — сайт читает голосом устройства.

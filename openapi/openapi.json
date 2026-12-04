@@ -1589,6 +1589,13 @@
             }
           },
           {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/LexemeSort"
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "schema": {
@@ -5785,6 +5792,15 @@
             "format": "date-time"
           }
         }
+      },
+      "LexemeSort": {
+        "enum": [
+          "Popular",
+          "Alphabet",
+          "Level",
+          "Newest",
+          null
+        ]
       },
       "LexemeSummaryDto": {
         "required": [

@@ -130,6 +130,14 @@ public sealed class Lexeme : Entity<Guid>
     /// <summary>Добавлено автоматически (из внешнего словаря) и ещё не проверено администратором.</summary>
     public bool NeedsReview { get; private set; }
 
+    /// <summary>
+    /// Насколько слово употребительно, по шкале Zipf (7 — the, 5 — house, 3 — редкое; 0 — ещё не посчитано).
+    /// Считается при сохранении по тексту слова — нужно для сортировки общей базы «сначала популярные».
+    /// </summary>
+    public double Frequency { get; private set; }
+
+    public void SetFrequency(double zipf) => Frequency = Math.Max(0.001, Math.Round(zipf, 3)); // 0 значит «не посчитано»
+
     public static Lexeme Create(LexemeData data, DateTimeOffset now)
     {
         var lexeme = new Lexeme(Guid.CreateVersion7(), now);

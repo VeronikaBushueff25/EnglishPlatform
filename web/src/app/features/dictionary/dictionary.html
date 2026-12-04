@@ -43,6 +43,7 @@
 
   <app-lexeme-filters
     [(value)]="filter"
+    [sortable]="tab() === 'base'"
     [categories]="categories.hasValue() ? categories.value() : []"
     [placeholder]="tab() === 'mine' ? 'Искать в моих словах' : 'Искать слово или перевод'"
   />

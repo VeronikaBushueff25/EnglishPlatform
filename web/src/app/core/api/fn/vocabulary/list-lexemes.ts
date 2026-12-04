@@ -8,6 +8,7 @@ import { StrictHttpResponse } from '../../strict-http-response';
 import { RequestBuilder } from '../../request-builder';
 
 import { CefrLevel } from '../../models/cefr-level';
+import { LexemeSort } from '../../models/lexeme-sort';
 import { LexemeType } from '../../models/lexeme-type';
 import { PagedResultOfLexemeSummaryDto } from '../../models/paged-result-of-lexeme-summary-dto';
 
@@ -17,6 +18,7 @@ export interface ListLexemes$Params {
   level?: CefrLevel;
   categoryId?: string;
   noLevel?: boolean;
+  sort?: LexemeSort;
   page?: (number | string);
   pageSize?: (number | string);
 }
@@ -29,6 +31,7 @@ export function listLexemes(http: HttpClient, rootUrl: string, params?: ListLexe
     rb.query('level', params.level, {});
     rb.query('categoryId', params.categoryId, {});
     rb.query('noLevel', params.noLevel, {});
+    rb.query('sort', params.sort, {});
     rb.query('page', params.page, {});
     rb.query('pageSize', params.pageSize, {});
   }

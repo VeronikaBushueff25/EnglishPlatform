@@ -83,7 +83,7 @@ export class Dictionary {
   protected readonly stageById = computed(() => new Map((this.progress.value() ?? []).map((p) => [p.userWordId, stageOf(p)])));
 
   protected readonly lexemes = resource({
-    params: () => (this.tab() === 'base' ? this.query() : undefined),
+    params: () => (this.tab() === 'base' ? { ...this.query(), sort: this.filter().sort } : undefined),
     loader: ({ params }) => this.api.invoke(listLexemes, params),
   });
 

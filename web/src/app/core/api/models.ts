@@ -48,6 +48,7 @@ export type { LearningGoal } from './models/learning-goal';
 export type { LearningPlanDto } from './models/learning-plan-dto';
 export type { LearningSettingsDto } from './models/learning-settings-dto';
 export type { LexemeDto } from './models/lexeme-dto';
+export type { LexemeSort } from './models/lexeme-sort';
 export type { LexemeSummaryDto } from './models/lexeme-summary-dto';
 export type { LexemeType } from './models/lexeme-type';
 export type { LoginRequest } from './models/login-request';

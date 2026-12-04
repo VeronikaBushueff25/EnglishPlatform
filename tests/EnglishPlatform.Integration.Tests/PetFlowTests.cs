@@ -91,7 +91,10 @@ public sealed class PetFlowTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await PostJsonAsync(client, $"/api/v1/sessions/{sessionId}/finish", new { }); // повторное завершение не кормит второй раз
 
         JsonElement after = (await GetJsonAsync(client, "/api/v1/pet")).GetProperty("pet");
-        after.GetProperty("treats").GetInt32().ShouldBe(7); // 4 + 2 за занятие + 1 за просьбу «пройди занятие»
+        // 4 + 2 за занятие + 1 за просьбу «пройди занятие». В дни, когда третья просьба — «добавь 3 слова», она тоже
+        // выполняется (слова добавлены выше): +2 за неё и +3 за сундук дня (все просьбы выполнены).
+        bool addWordsDay = restyled.GetProperty("quests").EnumerateArray().Any(q => q.GetProperty("kind").GetString() == "AddWords");
+        after.GetProperty("treats").GetInt32().ShouldBe(addWordsDay ? 12 : 7);
         after.GetProperty("streak").GetInt32().ShouldBe(1);
         after.GetProperty("wordsAdded").GetInt32().ShouldBe(3); // три слова добавлены вручную
         after.GetProperty("studiedToday").GetBoolean().ShouldBeTrue();

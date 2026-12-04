@@ -57,10 +57,11 @@ public sealed class LexemeCatalog(IVocabularyDb db, ICurrentUser currentUser)
 
         long total = await query.LongCountAsync(cancellationToken);
 
-        // При поиске сначала точное совпадение, затем слова, начинающиеся с запроса, затем остальные.
+        // При поиске сначала точное совпадение, затем слова, начинающиеся с запроса, затем остальные — внутри групп
+        // выбранный порядок. Без поиска — только выбранный порядок (по умолчанию самые употребительные).
         IOrderedQueryable<Lexeme> ordered = key.Length > 0
-            ? query.OrderBy(l => l.NormalizedText == key ? 0 : l.NormalizedText.StartsWith(key) ? 1 : 2).ThenBy(l => l.NormalizedText)
-            : query.OrderBy(l => l.NormalizedText);
+            ? Sort(query.OrderBy(l => l.NormalizedText == key ? 0 : l.NormalizedText.StartsWith(key) ? 1 : 2), filter.Sort)
+            : Sort(query.OrderBy(_ => 0), filter.Sort);
 
         List<Lexeme> items = await ordered.ThenBy(l => l.Id)
             .Skip(page.Skip)
@@ -84,6 +85,15 @@ public sealed class LexemeCatalog(IVocabularyDb db, ICurrentUser currentUser)
             page.SafePageSize,
             total);
     }
+
+    private static IOrderedQueryable<Lexeme> Sort(IOrderedQueryable<Lexeme> query, LexemeSort sort) => sort switch
+    {
+        LexemeSort.Alphabet => query.ThenBy(l => l.NormalizedText),
+        // Слова без уровня — в конце. Уровень хранится строкой «A1»…«C2», поэтому строковый порядок совпадает с порядком уровней.
+        LexemeSort.Level => query.ThenBy(l => l.Level == null).ThenBy(l => l.Level).ThenByDescending(l => l.Frequency).ThenBy(l => l.NormalizedText),
+        LexemeSort.Newest => query.ThenByDescending(l => l.CreatedAt),
+        _ => query.ThenByDescending(l => l.Frequency).ThenBy(l => l.NormalizedText),
+    };
 
     public async Task<Result<LexemeDto>> GetAsync(Guid id, CancellationToken cancellationToken)
     {

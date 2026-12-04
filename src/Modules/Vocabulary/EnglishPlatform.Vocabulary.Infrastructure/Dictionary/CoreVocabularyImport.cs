@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using EnglishPlatform.Vocabulary.Application;
 using EnglishPlatform.Vocabulary.Application.Dictionary;
 using EnglishPlatform.Vocabulary.Domain;
 using EnglishPlatform.Vocabulary.Infrastructure.Persistence;
@@ -28,10 +29,17 @@ public sealed record CoreImportStatusDto(
 
 /// <summary>
 /// Пополнение общей базы ядром лексики: слова списков CEFR нужных уровней, которых ещё нет в базе, берутся из
-/// внешнего словаря по одному с паузой (бережно к источнику). Идёт в фоне; повторный запуск пропускает уже добавленное.
+/// внешнего словаря по одному с паузой (бережно к источнику). Сначала самые употребительные (по частотности wordfreq),
+/// а не по алфавиту — если остановить на полпути или задать лимит, в базе окажутся нужные слова. Идёт в фоне;
+/// повторный запуск пропускает уже добавленное.
 /// Один экземпляр на процесс — для MVP с одним API этого достаточно.
 /// </summary>
-public sealed class CoreVocabularyImport(IServiceScopeFactory scopes, ICefrLevels levels, TimeProvider time, ILogger<CoreVocabularyImport> logger)
+public sealed class CoreVocabularyImport(
+    IServiceScopeFactory scopes,
+    ICefrLevels levels,
+    IWordFrequency frequency,
+    TimeProvider time,
+    ILogger<CoreVocabularyImport> logger)
     : BackgroundService
 {
     /// <summary>Пауза между запросами к внешнему словарю.</summary>
@@ -133,6 +141,8 @@ public sealed class CoreVocabularyImport(IServiceScopeFactory scopes, ICefrLevel
             .Select(w => TextNormalizer.Normalize(w.Text))
             .Where(w => w.Length > 1 && !existing.Contains(w))
             .Distinct()
+            .OrderByDescending(w => WordFrequencies.Of(frequency, w))
+            .ThenBy(w => w, StringComparer.Ordinal)
             .Take(limit ?? int.MaxValue)
             .ToList();
         Update(s => s with { Total = words.Count });
