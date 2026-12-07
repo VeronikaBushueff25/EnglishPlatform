@@ -171,6 +171,16 @@ export type { ListErrorTags$Params as ListErrorTags$Params } from './fn/grammar/
 export { listErrorTags as listErrorTags } from './fn/grammar/list-error-tags';
 export type { GetFindErrorRound$Params as GetFindErrorRound$Params } from './fn/grammar/get-find-error-round';
 export { getFindErrorRound as getFindErrorRound } from './fn/grammar/get-find-error-round';
+export type { GetGrammarOverview$Params as GetGrammarOverview$Params } from './fn/grammar/get-grammar-overview';
+export { getGrammarOverview as getGrammarOverview } from './fn/grammar/get-grammar-overview';
+export type { GetGrammarTopicProgress$Params as GetGrammarTopicProgress$Params } from './fn/grammar/get-grammar-topic-progress';
+export { getGrammarTopicProgress as getGrammarTopicProgress } from './fn/grammar/get-grammar-topic-progress';
+export type { GetGrammarTopicPractice$Params as GetGrammarTopicPractice$Params } from './fn/grammar/get-grammar-topic-practice';
+export { getGrammarTopicPractice as getGrammarTopicPractice } from './fn/grammar/get-grammar-topic-practice';
+export type { GetGrammarMix$Params as GetGrammarMix$Params } from './fn/grammar/get-grammar-mix';
+export { getGrammarMix as getGrammarMix } from './fn/grammar/get-grammar-mix';
+export type { SubmitGrammarPractice$Params as SubmitGrammarPractice$Params } from './fn/grammar/submit-grammar-practice';
+export { submitGrammarPractice as submitGrammarPractice } from './fn/grammar/submit-grammar-practice';
 export type { AdminCreateGrammarTopic$Params as AdminCreateGrammarTopic$Params } from './fn/admin-grammar/admin-create-grammar-topic';
 export { adminCreateGrammarTopic as adminCreateGrammarTopic } from './fn/admin-grammar/admin-create-grammar-topic';
 export type { AdminUpdateGrammarTopic$Params as AdminUpdateGrammarTopic$Params } from './fn/admin-grammar/admin-update-grammar-topic';

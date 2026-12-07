@@ -12,6 +12,27 @@ public sealed class GrammarExample(string text, string? translation, bool isWron
     public bool IsWrong { get; private set; } = isWrong;
 }
 
+/// <summary>
+/// Упражнение к теме: предложение с пропуском «___» и варианты. Первый вариант — верный (при показе варианты
+/// перемешиваются). Пояснение показывается после ответа — почему именно так.
+/// </summary>
+public sealed class GrammarExercise(string prompt, List<string> options, string? explanation)
+{
+    public const int MaxPromptLength = 300;
+    public const int MaxOptionLength = 80;
+    public const int MaxExplanationLength = 400;
+    public const int MinOptions = 2;
+    public const int MaxOptions = 4;
+
+    public string Prompt { get; private set; } = prompt;
+
+    public List<string> Options { get; private set; } = options;
+
+    public string? Explanation { get; private set; } = explanation;
+
+    public string Answer => Options[0];
+}
+
 /// <summary>Грамматическая тема: короткое правило для разбора ошибки и подробное объяснение с примерами.</summary>
 public sealed class GrammarTopic : Entity<Guid>
 {
@@ -20,6 +41,8 @@ public sealed class GrammarTopic : Entity<Guid>
     public const int MaxSummaryLength = 600;
     public const int MaxBodyLength = 8000;
     public const int MaxExamples = 20;
+    public const int MaxExercises = 60;
+    public const int MaxSectionLength = 64;
 
     private GrammarTopic()
     {
@@ -28,6 +51,7 @@ public sealed class GrammarTopic : Entity<Guid>
         Summary = string.Empty;
         Body = string.Empty;
         Examples = [];
+        Exercises = [];
     }
 
     public string Slug { get; private set; }
@@ -44,6 +68,12 @@ public sealed class GrammarTopic : Entity<Guid>
     public string Body { get; private set; }
 
     public List<GrammarExample> Examples { get; private set; }
+
+    /// <summary>Раздел, в котором тема показывается в списке: «Времена», «Модальные глаголы»…</summary>
+    public string? Section { get; private set; }
+
+    /// <summary>Упражнения для тренировки темы.</summary>
+    public List<GrammarExercise> Exercises { get; private set; }
 
     public int SortOrder { get; private set; }
 
@@ -64,8 +94,44 @@ public sealed class GrammarTopic : Entity<Guid>
         Summary = data.Summary.Trim();
         Body = data.Body.Trim().Replace("\r\n", "\n");
         Examples = data.Examples.Where(e => !string.IsNullOrWhiteSpace(e.Text)).Take(MaxExamples).ToList();
+        Section = string.IsNullOrWhiteSpace(data.Section) ? null : data.Section.Trim();
+        Exercises = (data.Exercises ?? [])
+            .Select(e => new GrammarExercise(
+                e.Prompt.Trim(),
+                e.Options.Select(o => o.Trim()).Where(o => o.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(GrammarExercise.MaxOptions).ToList(),
+                string.IsNullOrWhiteSpace(e.Explanation) ? null : e.Explanation.Trim()))
+            .Where(e => e.Prompt.Length > 0 && e.Options.Count >= GrammarExercise.MinOptions)
+            .Take(MaxExercises)
+            .ToList();
         SortOrder = data.SortOrder;
         UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// Дополнить тему из стартового набора, не трогая правки администратора: раздел и упражнения ставятся,
+    /// только если их ещё нет. true — что-то изменилось.
+    /// </summary>
+    public bool FillMissing(GrammarTopicData data, DateTimeOffset now)
+    {
+        bool changed = false;
+        if (Section is null && !string.IsNullOrWhiteSpace(data.Section))
+        {
+            Section = data.Section.Trim();
+            changed = true;
+        }
+
+        if (Exercises.Count == 0 && data.Exercises is { Count: > 0 } exercises)
+        {
+            Exercises = exercises.Take(MaxExercises).ToList();
+            changed = true;
+        }
+
+        if (changed)
+        {
+            UpdatedAt = now;
+        }
+
+        return changed;
     }
 }
 
@@ -76,7 +142,9 @@ public sealed record GrammarTopicData(
     string Summary,
     string Body,
     IReadOnlyList<GrammarExample> Examples,
-    int SortOrder);
+    int SortOrder,
+    string? Section = null,
+    IReadOnlyList<GrammarExercise>? Exercises = null);
 
 /// <summary>Тип ошибки из проверки ответа (Typo, Article…) с человеческим названием и ссылкой на тему.</summary>
 public sealed class ErrorTagInfo

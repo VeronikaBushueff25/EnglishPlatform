@@ -17,6 +17,19 @@ public sealed class GrammarDb(DbContextOptions<GrammarDb> options) : ModuleDbCon
     public DbSet<ErrorTagInfo> ErrorTags => Set<ErrorTagInfo>();
 
     public DbSet<ErrorSentence> ErrorSentences => Set<ErrorSentence>();
+
+    public DbSet<TopicProgress> Progress => Set<TopicProgress>();
+}
+
+internal sealed class TopicProgressConfiguration : IEntityTypeConfiguration<TopicProgress>
+{
+    public void Configure(EntityTypeBuilder<TopicProgress> progress)
+    {
+        progress.ToTable("topic_progress");
+        progress.HasKey(p => new { p.UserId, p.TopicId });
+        progress.HasOne<GrammarTopic>().WithMany().HasForeignKey(p => p.TopicId).OnDelete(DeleteBehavior.Cascade);
+        progress.HasIndex(p => new { p.UserId, p.DueAt });
+    }
 }
 
 internal sealed class ErrorSentenceConfiguration : IEntityTypeConfiguration<ErrorSentence>
@@ -51,6 +64,8 @@ internal sealed class GrammarTopicConfiguration : IEntityTypeConfiguration<Gramm
         topic.Property(t => t.Summary).HasMaxLength(GrammarTopic.MaxSummaryLength);
         topic.Property(t => t.Body).HasMaxLength(GrammarTopic.MaxBodyLength);
         topic.OwnsMany(t => t.Examples, e => e.ToJson());
+        topic.OwnsMany(t => t.Exercises, e => e.ToJson());
+        topic.Property(t => t.Section).HasMaxLength(GrammarTopic.MaxSectionLength);
         topic.HasIndex(t => t.Slug).IsUnique();
     }
 }

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace EnglishPlatform.Grammar.Infrastructure.Seed;
 
 /// <summary>
-/// Стартовое наполнение: шесть тем под самые частые ошибки при вводе слов и справочник типов ошибок.
+/// Стартовое наполнение: темы грамматики по разделам (A1–B2) с упражнениями и справочник типов ошибок.
 /// Темы создаются только если их ещё нет (по идентификатору), типы ошибок — если нет кода; правки администратора не затираются.
 /// </summary>
 internal sealed class GrammarInitializer(GrammarDb db, TimeProvider time) : IModuleInitializer
@@ -14,10 +14,17 @@ internal sealed class GrammarInitializer(GrammarDb db, TimeProvider time) : IMod
     public async Task InitializeAsync(CancellationToken cancellationToken)
     {
         DateTimeOffset now = time.GetUtcNow();
-        HashSet<string> existing = (await db.Topics.Select(t => t.Slug).ToListAsync(cancellationToken)).ToHashSet();
-        foreach (GrammarTopicData topic in StarterTopics.All.Where(t => !existing.Contains(t.Slug)))
+        Dictionary<string, GrammarTopic> existing = await db.Topics.ToDictionaryAsync(t => t.Slug, cancellationToken);
+        foreach (GrammarTopicData topic in StarterTopics.All)
         {
-            db.Topics.Add(GrammarTopic.Create(topic, now));
+            if (existing.TryGetValue(topic.Slug, out GrammarTopic? current))
+            {
+                current.FillMissing(topic, now); // раздел и упражнения для тем, созданных раньше
+            }
+            else
+            {
+                db.Topics.Add(GrammarTopic.Create(topic, now));
+            }
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -33,7 +40,7 @@ internal sealed class GrammarInitializer(GrammarDb db, TimeProvider time) : IMod
     }
 }
 
-internal static class StarterTopics
+internal static partial class StarterTopics
 {
     public static readonly (string Code, string Title, string Description, string? Slug)[] Tags =
     [
@@ -45,11 +52,23 @@ internal static class StarterTopics
         ("Empty", "Нет ответа", "Ответ пропущен («Не знаю»).", null),
     ];
 
+    private static GrammarExercise Q(string prompt, string answer, string wrong, string? why = null) =>
+        new(prompt, [answer, .. wrong.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)], why);
+
     private static GrammarExample Ok(string text, string? translation = null) => new(text, translation, false);
 
     private static GrammarExample No(string text, string? translation = null) => new(text, translation, true);
 
-    public static readonly GrammarTopicData[] All =
+    /// <summary>Все стартовые темы: шесть первых (с разделами и упражнениями) и новые разделы.</summary>
+    public static GrammarTopicData[] All =>
+    [
+        .. Core.Select(t => t with { Section = CoreSections[t.Slug], Exercises = CoreExercises[t.Slug] }),
+        .. Basics,
+        .. Tenses,
+        .. Advanced,
+    ];
+
+    private static readonly GrammarTopicData[] Core =
     [
         new(
             "articles",

@@ -14,6 +14,8 @@ public interface IGrammarDb
 
     DbSet<ErrorSentence> ErrorSentences { get; }
 
+    DbSet<TopicProgress> Progress { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }
 
@@ -22,7 +24,14 @@ public sealed record GrammarExampleDto(
     [property: MaxLength(300)] string? Translation,
     bool IsWrong);
 
-public sealed record GrammarTopicSummaryDto(Guid Id, string Slug, string Title, string? Level, string Summary);
+/// <summary>Упражнение: первый вариант в <c>Options</c> — верный.</summary>
+public sealed record GrammarExerciseDto(
+    [property: Required(ErrorMessage = "Введите предложение"), MaxLength(GrammarExercise.MaxPromptLength)] string Prompt,
+    [property: Required, MinLength(GrammarExercise.MinOptions, ErrorMessage = "Нужно хотя бы два варианта"), MaxLength(GrammarExercise.MaxOptions, ErrorMessage = "Не больше четырёх вариантов")]
+    IReadOnlyList<string> Options,
+    [property: MaxLength(GrammarExercise.MaxExplanationLength)] string? Explanation);
+
+public sealed record GrammarTopicSummaryDto(Guid Id, string Slug, string Title, string? Level, string Summary, string? Section = null, int ExerciseCount = 0);
 
 public sealed record GrammarTopicDto(
     Guid Id,
@@ -33,7 +42,9 @@ public sealed record GrammarTopicDto(
     string Body,
     IReadOnlyList<GrammarExampleDto> Examples,
     int SortOrder,
-    IReadOnlyList<string> ErrorTags);
+    IReadOnlyList<string> ErrorTags,
+    string? Section,
+    IReadOnlyList<GrammarExerciseDto> Exercises);
 
 public sealed record ErrorTagDto(string Code, string Title, string Description, Guid? TopicId, string? TopicSlug, string? TopicTitle);
 
@@ -45,7 +56,9 @@ public sealed record SaveGrammarTopicRequest(
     [property: Required(ErrorMessage = "Коротко сформулируйте правило"), MaxLength(GrammarTopic.MaxSummaryLength)] string Summary,
     [property: MaxLength(GrammarTopic.MaxBodyLength)] string? Body,
     [property: Required, MaxLength(GrammarTopic.MaxExamples)] IReadOnlyList<GrammarExampleDto> Examples,
-    [property: Range(0, 1000)] int SortOrder) : IValidatableObject
+    [property: Range(0, 1000)] int SortOrder,
+    [property: MaxLength(GrammarTopic.MaxSectionLength)] string? Section = null,
+    [property: MaxLength(GrammarTopic.MaxExercises, ErrorMessage = "Не больше 60 упражнений")] IReadOnlyList<GrammarExerciseDto>? Exercises = null) : IValidatableObject
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
@@ -60,10 +73,44 @@ public sealed record SaveGrammarTopicRequest(
                 }
             }
         }
+
+        int number = 0;
+        foreach (GrammarExerciseDto exercise in Exercises ?? [])
+        {
+            number++;
+            var results = new List<ValidationResult>();
+            if (!Validator.TryValidateObject(exercise, new ValidationContext(exercise), results, validateAllProperties: true))
+            {
+                foreach (ValidationResult result in results)
+                {
+                    yield return new ValidationResult($"Упражнение {number}: {result.ErrorMessage}", [nameof(Exercises)]);
+                }
+
+                continue;
+            }
+
+            List<string> options = exercise.Options.Select(o => o.Trim()).Where(o => o.Length > 0).ToList();
+            if (options.Count < GrammarExercise.MinOptions || options.Distinct(StringComparer.OrdinalIgnoreCase).Count() != options.Count)
+            {
+                yield return new ValidationResult($"Упражнение {number}: нужны хотя бы два разных варианта", [nameof(Exercises)]);
+            }
+            else if (options.Any(o => o.Length > GrammarExercise.MaxOptionLength))
+            {
+                yield return new ValidationResult($"Упражнение {number}: вариант длиннее 80 символов", [nameof(Exercises)]);
+            }
+        }
     }
 
     public GrammarTopicData ToData() => new(
-        Slug, Title, Level, Summary, Body ?? string.Empty, Examples.Select(e => new GrammarExample(e.Text.Trim(), e.Translation?.Trim(), e.IsWrong)).ToList(), SortOrder);
+        Slug,
+        Title,
+        Level,
+        Summary,
+        Body ?? string.Empty,
+        Examples.Select(e => new GrammarExample(e.Text.Trim(), e.Translation?.Trim(), e.IsWrong)).ToList(),
+        SortOrder,
+        Section,
+        (Exercises ?? []).Select(e => new GrammarExercise(e.Prompt, e.Options.ToList(), e.Explanation)).ToList());
 }
 
 public sealed record UpdateErrorTagRequest(
@@ -84,11 +131,9 @@ public static class GrammarErrors
 public sealed class GrammarService(IGrammarDb db, TimeProvider time)
 {
     public async Task<IReadOnlyList<GrammarTopicSummaryDto>> ListTopicsAsync(CancellationToken cancellationToken) =>
-        await db.Topics.AsNoTracking()
-            .OrderBy(t => t.SortOrder)
-            .ThenBy(t => t.Title)
-            .Select(t => new GrammarTopicSummaryDto(t.Id, t.Slug, t.Title, t.Level, t.Summary))
-            .ToListAsync(cancellationToken);
+        (await db.Topics.AsNoTracking().OrderBy(t => t.SortOrder).ThenBy(t => t.Title).ToListAsync(cancellationToken))
+            .Select(t => new GrammarTopicSummaryDto(t.Id, t.Slug, t.Title, t.Level, t.Summary, t.Section, t.Exercises.Count))
+            .ToList();
 
     public async Task<Result<GrammarTopicDto>> GetTopicAsync(string slugOrId, CancellationToken cancellationToken)
     {
@@ -198,7 +243,9 @@ public sealed class GrammarService(IGrammarDb db, TimeProvider time)
             topic.Body,
             topic.Examples.Select(e => new GrammarExampleDto(e.Text, e.Translation, e.IsWrong)).ToList(),
             topic.SortOrder,
-            tags);
+            tags,
+            topic.Section,
+            topic.Exercises.Select(e => new GrammarExerciseDto(e.Prompt, e.Options, e.Explanation)).ToList());
     }
 }
 

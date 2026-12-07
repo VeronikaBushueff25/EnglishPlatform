@@ -259,7 +259,7 @@ public sealed class PetService(IPetsDb db, ICurrentUser currentUser, IEventBus e
     /// <summary>Клиент сообщает о сделанном: сыграл в игру, дочитал текст. Занятия и новые слова засчитываются сами.</summary>
     public async Task<Result<PetProgressDto>> RecordAsync(PetActivityRequest request, CancellationToken cancellationToken)
     {
-        if (request.Activity is not (PetActivity.Match or PetActivity.Blitz or PetActivity.Scramble or PetActivity.Listen or PetActivity.Spell or PetActivity.FindError or PetActivity.Reading))
+        if (request.Activity is not (PetActivity.Match or PetActivity.Blitz or PetActivity.Scramble or PetActivity.Listen or PetActivity.Spell or PetActivity.FindError or PetActivity.Reading or PetActivity.Grammar))
         {
             return PetErrors.ServerActivity;
         }

@@ -54,6 +54,9 @@ public enum PetActivity
 
     /// <summary>«Сундук дня»: открывается, когда выполнены все остальные просьбы дня.</summary>
     DayChest,
+
+    /// <summary>Тренировка грамматики.</summary>
+    Grammar,
 }
 
 /// <summary>Просьба питомца на сегодня: сделать учебное дело несколько раз и получить угощения.</summary>
@@ -326,11 +329,12 @@ public sealed class Pet : Entity<Guid>
         int day = today.DayNumber;
         _quests.Add(new PetQuest(PetActivity.Lesson, 1, treats: 1, xp: 10));
         _quests.Add(new PetQuest(Games[day % Games.Length], 1, treats: 2, xp: 10));
-        _quests.Add((day % 4) switch
+        _quests.Add((day % 5) switch
         {
             0 => new PetQuest(PetActivity.Reading, 1, treats: 2, xp: 15),
             1 => new PetQuest(PetActivity.AddWords, 3, treats: 2, xp: 15),
             2 => new PetQuest(PetActivity.Quiz, 5, treats: 2, xp: 15),
+            3 => new PetQuest(PetActivity.Grammar, 1, treats: 2, xp: 15),
             _ => new PetQuest(PetActivity.MistakesLesson, 1, treats: 2, xp: 15),
         });
         _quests.Add(new PetQuest(PetActivity.DayChest, _quests.Count, treats: 3, xp: 25));

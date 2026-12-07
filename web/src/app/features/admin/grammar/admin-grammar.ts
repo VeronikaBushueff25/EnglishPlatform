@@ -89,6 +89,12 @@ import { AdminNav } from '../admin-nav';
                 }
               </div>
               <p class="text-muted-foreground line-clamp-2 px-5 text-sm">{{ topic.summary }}</p>
+              <p class="text-muted-foreground px-5 text-xs">
+                {{ topic.section || 'Без раздела' }} · упражнений: {{ topic.exerciseCount }}
+                @if (!topic.exerciseCount) {
+                  <span class="text-amber-700 dark:text-amber-300">— тренировки по теме не будет</span>
+                }
+              </p>
             </a>
           </li>
         }

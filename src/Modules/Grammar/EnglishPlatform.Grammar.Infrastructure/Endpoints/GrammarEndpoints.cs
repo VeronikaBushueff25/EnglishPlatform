@@ -33,6 +33,35 @@ internal static class GrammarEndpoints
             .WithName("GetFindErrorRound")
             .WithSummary("Раунд «Найди ошибку»: задания под уровень пользователя (или выбранный level)");
 
+        grammar.MapGet("/overview", async (GrammarPractice practice, CancellationToken ct) =>
+                TypedResults.Ok(await practice.OverviewAsync(ct)))
+            .WithName("GetGrammarOverview")
+            .WithSummary("Темы с прогрессом пользователя и рекомендации, что потренировать");
+
+        grammar.MapGet("/topics/{slug}/progress", async (string slug, GrammarPractice practice, CancellationToken ct) =>
+                (await practice.TopicProgressAsync(slug, ct)).ToHttpResult())
+            .WithName("GetGrammarTopicProgress")
+            .Produces<GrammarTopicProgressDto>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        grammar.MapGet("/topics/{slug}/practice", async (string slug, int? count, GrammarPractice practice, CancellationToken ct) =>
+                (await practice.TopicAsync(slug, count, ct)).ToHttpResult())
+            .WithName("GetGrammarTopicPractice")
+            .Produces<GrammarPracticeDto>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        grammar.MapGet("/practice/mix", async (int? count, GrammarPractice practice, CancellationToken ct) =>
+                TypedResults.Ok(await practice.MixAsync(count, ct)))
+            .WithName("GetGrammarMix")
+            .WithSummary("Смешанная тренировка: темы на повторение, незакреплённые и рекомендованные вперемешку");
+
+        grammar.MapPost("/practice/results", async (SubmitGrammarPracticeRequest request, GrammarPractice practice, CancellationToken ct) =>
+                (await practice.SubmitAsync(request, ct)).ToHttpResult())
+            .WithValidation<SubmitGrammarPracticeRequest>()
+            .WithName("SubmitGrammarPractice")
+            .Produces<IReadOnlyList<GrammarTopicProgressDto>>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         RouteGroupBuilder admin = api.MapGroup("/admin").WithTags("Admin: grammar").RequireAuthorization(AppPolicies.Admin);
 
         admin.MapPost("/grammar-topics", async (SaveGrammarTopicRequest request, GrammarService service, CancellationToken ct) =>

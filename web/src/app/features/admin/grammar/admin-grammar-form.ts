@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, resource, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -20,6 +21,7 @@ import { problemMessage } from '../../../core/http/problem';
 import { ConfirmDelete } from '../../../shared/confirm-delete';
 import { ErrorAlert } from '../../../shared/error-alert';
 import { CEFR_LEVELS } from '../../dictionary/vocabulary-labels';
+import { SECTION_ORDER, exercisesToText, parseExercises } from '../../grammar/grammar-logic';
 
 type ExampleGroup = FormGroup<{ text: FormControl<string>; translation: FormControl<string>; isWrong: FormControl<boolean> }>;
 
@@ -88,6 +90,16 @@ type ExampleGroup = FormGroup<{ text: FormControl<string>; translation: FormCont
                   </div>
                 </div>
                 <div hlmField>
+                  <label hlmFieldLabel for="section">Раздел</label>
+                  <input hlmInput id="section" formControlName="section" class="h-11" list="grammar-sections" autocomplete="off" placeholder="Времена" />
+                  <datalist id="grammar-sections">
+                    @for (s of sections; track s) {
+                      <option [value]="s"></option>
+                    }
+                  </datalist>
+                  <p hlmFieldDescription>В списке тем у пользователей темы сгруппированы по разделам.</p>
+                </div>
+                <div hlmField>
                   <label hlmFieldLabel for="summary">Правило коротко</label>
                   <textarea hlmTextarea id="summary" formControlName="summary" rows="3"></textarea>
                   <p hlmFieldDescription>Показывается сразу после ошибки — два-три предложения.</p>
@@ -123,6 +135,19 @@ type ExampleGroup = FormGroup<{ text: FormControl<string>; translation: FormCont
                     Добавить пример
                   </button>
                 </fieldset>
+
+                <div hlmField>
+                  <label hlmFieldLabel for="exercises">Упражнения ({{ parsed().exercises.length }})</label>
+                  <textarea hlmTextarea id="exercises" formControlName="exercises" rows="10" class="font-mono text-sm" lang="en"
+                            placeholder="She ___ a doctor. | is | are | am >> С she — is."></textarea>
+                  <p hlmFieldDescription>
+                    По одному в строке: предложение с пропуском ___, затем варианты через «|» — первый верный (при показе
+                    перемешиваются), после «>>» — пояснение, которое увидят после ответа. Два пропуска — ответ через «…»: are … running.
+                  </p>
+                  @for (problem of parsed().problems; track problem) {
+                    <p class="text-destructive text-sm">{{ problem }}</p>
+                  }
+                </div>
 
                 @if (error(); as message) {
                   <app-error-alert [message]="message" />
@@ -178,8 +203,14 @@ export class AdminGrammarForm {
     sortOrder: [100],
     summary: ['', [Validators.required, Validators.maxLength(600)]],
     body: ['', Validators.maxLength(8000)],
+    section: ['', Validators.maxLength(64)],
+    exercises: [''],
     examples: this.fb.array<ExampleGroup>([]),
   });
+
+  protected readonly sections = SECTION_ORDER;
+  private readonly exercisesText = toSignal(this.form.controls.exercises.valueChanges, { initialValue: '' });
+  protected readonly parsed = computed(() => parseExercises(this.exercisesText() ?? ''));
 
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -211,6 +242,11 @@ export class AdminGrammarForm {
       this.error.set('Проверьте поля формы.');
       return;
     }
+    const { exercises, problems } = parseExercises(this.form.controls.exercises.value);
+    if (problems.length > 0) {
+      this.error.set('Исправьте строки с упражнениями: ' + problems.join('; '));
+      return;
+    }
     const v = this.form.getRawValue();
     const body: SaveGrammarTopicRequest = {
       title: v.title,
@@ -220,6 +256,8 @@ export class AdminGrammarForm {
       summary: v.summary,
       body: v.body || null,
       examples: v.examples.filter((e) => e.text.trim()).map((e) => ({ text: e.text, translation: e.translation || null, isWrong: e.isWrong })),
+      section: v.section.trim() || null,
+      exercises,
     };
 
     this.saving.set(true);
@@ -263,6 +301,8 @@ export class AdminGrammarForm {
       sortOrder: Number(topic.sortOrder),
       summary: topic.summary,
       body: topic.body,
+      section: topic.section ?? '',
+      exercises: exercisesToText(topic.exercises),
     });
     this.form.markAsPristine();
   }

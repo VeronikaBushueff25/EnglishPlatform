@@ -22,6 +22,7 @@ public sealed class GrammarModule : IModule
         services.AddScoped<IGrammarDb>(sp => sp.GetRequiredService<GrammarDb>());
         services.AddScoped<GrammarService>();
         services.AddScoped<FindErrorService>();
+        services.AddScoped<GrammarPractice>();
         services.AddScoped<IGrammarHints, GrammarHints>();
         services.AddScoped<IModuleInitializer, GrammarInitializer>();
         services.AddScoped<IModuleInitializer, FindErrorInitializer>();

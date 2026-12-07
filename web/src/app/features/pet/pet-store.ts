@@ -179,6 +179,7 @@ export const QUESTS: Record<string, { request: string; action: string; url: stri
   Listen: { request: 'Послушай слова и угадай перевод — сыграй «На слух».', action: 'Играть «На слух»', url: '/practice/listen' },
   Spell: { request: 'Напиши для меня слова по-английски — сыграй «Напиши слово».', action: 'Играть «Напиши слово»', url: '/practice/spell' },
   FindError: { request: 'Найди ошибки в предложениях — сыграй «Найди ошибку».', action: 'Играть «Найди ошибку»', url: '/practice/find-error' },
+  Grammar: { request: 'Потренируй со мной грамматику — хотя бы одну тему.', action: 'Тренировать грамматику', url: '/grammar' },
   DayChest: { request: 'Выполни все просьбы дня — и я открою сундук с угощениями!', action: '', url: null },
 };
 

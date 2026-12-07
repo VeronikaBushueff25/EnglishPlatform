@@ -134,6 +134,11 @@ namespace EnglishPlatform.Grammar.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(2)")
                         .HasColumnName("level");
 
+                    b.Property<string>("Section")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("section");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -168,6 +173,60 @@ namespace EnglishPlatform.Grammar.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_grammar_topics_slug");
 
                     b.ToTable("grammar_topics", "grammar");
+                });
+
+            modelBuilder.Entity("EnglishPlatform.Grammar.Domain.TopicProgress", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("TopicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("topic_id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<int>("BestScore")
+                        .HasColumnType("integer")
+                        .HasColumnName("best_score");
+
+                    b.Property<DateTimeOffset>("DueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at");
+
+                    b.Property<DateTimeOffset>("LastPracticedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_practiced_at");
+
+                    b.Property<int>("LastScore")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_score");
+
+                    b.Property<int>("QuestionsAnswered")
+                        .HasColumnType("integer")
+                        .HasColumnName("questions_answered");
+
+                    b.Property<int>("QuestionsCorrect")
+                        .HasColumnType("integer")
+                        .HasColumnName("questions_correct");
+
+                    b.Property<int>("Strength")
+                        .HasColumnType("integer")
+                        .HasColumnName("strength");
+
+                    b.HasKey("UserId", "TopicId")
+                        .HasName("pk_topic_progress");
+
+                    b.HasIndex("TopicId")
+                        .HasDatabaseName("ix_topic_progress_topic_id");
+
+                    b.HasIndex("UserId", "DueAt")
+                        .HasDatabaseName("ix_topic_progress_user_id_due_at");
+
+                    b.ToTable("topic_progress", "grammar");
                 });
 
             modelBuilder.Entity("EnglishPlatform.Grammar.Domain.ErrorTagInfo", b =>
@@ -208,7 +267,47 @@ namespace EnglishPlatform.Grammar.Infrastructure.Persistence.Migrations
                                 .HasConstraintName("fk_grammar_topics_grammar_topics_grammar_topic_id");
                         });
 
+                    b.OwnsMany("EnglishPlatform.Grammar.Domain.GrammarExercise", "Exercises", b1 =>
+                        {
+                            b1.Property<Guid>("GrammarTopicId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<string>("Explanation");
+
+                            b1.PrimitiveCollection<string>("Options")
+                                .IsRequired();
+
+                            b1.Property<string>("Prompt")
+                                .IsRequired();
+
+                            b1.HasKey("GrammarTopicId", "__synthesizedOrdinal");
+
+                            b1.ToTable("grammar_topics", "grammar");
+
+                            b1
+                                .ToJson("exercises")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("GrammarTopicId")
+                                .HasConstraintName("fk_grammar_topics_grammar_topics_grammar_topic_id");
+                        });
+
                     b.Navigation("Examples");
+
+                    b.Navigation("Exercises");
+                });
+
+            modelBuilder.Entity("EnglishPlatform.Grammar.Domain.TopicProgress", b =>
+                {
+                    b.HasOne("EnglishPlatform.Grammar.Domain.GrammarTopic", null)
+                        .WithMany()
+                        .HasForeignKey("TopicId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_topic_progress_grammar_topics_topic_id");
                 });
 #pragma warning restore 612, 618
         }

@@ -113,7 +113,9 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       { path: '', title: 'Грамматика', loadComponent: () => import('./features/grammar/grammar-pages').then((m) => m.GrammarList) },
+      { path: 'practice/mix', title: 'Тренировка', loadComponent: () => import('./features/grammar/grammar-practice').then((m) => m.GrammarPractice) },
       { path: ':slug', title: 'Правило', loadComponent: () => import('./features/grammar/grammar-pages').then((m) => m.GrammarTopicPage) },
+      { path: ':slug/practice', title: 'Тренировка', loadComponent: () => import('./features/grammar/grammar-practice').then((m) => m.GrammarPractice) },
     ],
   },
   {

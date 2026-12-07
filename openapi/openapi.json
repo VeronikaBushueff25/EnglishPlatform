@@ -3373,6 +3373,207 @@
         }
       }
     },
+    "/api/v1/grammar/overview": {
+      "get": {
+        "tags": [
+          "Grammar"
+        ],
+        "summary": "Темы с прогрессом пользователя и рекомендации, что потренировать",
+        "operationId": "GetGrammarOverview",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrammarOverviewDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/grammar/topics/{slug}/progress": {
+      "get": {
+        "tags": [
+          "Grammar"
+        ],
+        "operationId": "GetGrammarTopicProgress",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrammarTopicProgressDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/grammar/topics/{slug}/practice": {
+      "get": {
+        "tags": [
+          "Grammar"
+        ],
+        "operationId": "GetGrammarTopicPractice",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrammarPracticeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/grammar/practice/mix": {
+      "get": {
+        "tags": [
+          "Grammar"
+        ],
+        "summary": "Смешанная тренировка: темы на повторение, незакреплённые и рекомендованные вперемешку",
+        "operationId": "GetGrammarMix",
+        "parameters": [
+          {
+            "name": "count",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrammarPracticeDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/grammar/practice/results": {
+      "post": {
+        "tags": [
+          "Grammar"
+        ],
+        "operationId": "SubmitGrammarPractice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitGrammarPracticeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GrammarTopicProgressDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/grammar-topics": {
       "post": {
         "tags": [
@@ -5315,6 +5516,160 @@
           }
         }
       },
+      "GrammarExerciseDto": {
+        "required": [
+          "prompt",
+          "options",
+          "explanation"
+        ],
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "options": {
+            "maxItems": 4,
+            "minItems": 2,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "explanation": {
+            "maxLength": 400,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "GrammarOverviewDto": {
+        "required": [
+          "level",
+          "levelFromTest",
+          "total",
+          "started",
+          "mastered",
+          "due",
+          "recommended",
+          "topics"
+        ],
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string"
+          },
+          "levelFromTest": {
+            "type": "boolean"
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "started": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "mastered": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "due": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "recommended": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GrammarSuggestionDto"
+            }
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GrammarTopicCardDto"
+            }
+          }
+        }
+      },
+      "GrammarPracticeDto": {
+        "required": [
+          "title",
+          "questions"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GrammarQuestionDto"
+            }
+          }
+        }
+      },
+      "GrammarQuestionDto": {
+        "required": [
+          "topicSlug",
+          "topicTitle",
+          "prompt",
+          "options",
+          "correct",
+          "explanation"
+        ],
+        "type": "object",
+        "properties": {
+          "topicSlug": {
+            "type": "string"
+          },
+          "topicTitle": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "correct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "explanation": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "GrammarRecommendationDto": {
         "required": [
           "slug",
@@ -5341,6 +5696,83 @@
           }
         }
       },
+      "GrammarSuggestionDto": {
+        "required": [
+          "slug",
+          "title",
+          "level",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "level": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "GrammarTopicCardDto": {
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "level",
+          "section",
+          "summary",
+          "exerciseCount",
+          "progress"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "level": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "section": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "exerciseCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/GrammarTopicProgressDto"
+          }
+        }
+      },
       "GrammarTopicDto": {
         "required": [
           "id",
@@ -5351,7 +5783,9 @@
           "body",
           "examples",
           "sortOrder",
-          "errorTags"
+          "errorTags",
+          "section",
+          "exercises"
         ],
         "type": "object",
         "properties": {
@@ -5396,6 +5830,111 @@
             "items": {
               "type": "string"
             }
+          },
+          "section": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "exercises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GrammarExerciseDto"
+            }
+          }
+        }
+      },
+      "GrammarTopicProgressDto": {
+        "required": [
+          "slug",
+          "status",
+          "attempts",
+          "lastScore",
+          "bestScore",
+          "strength",
+          "dueAt"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TopicStatus"
+          },
+          "attempts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lastScore": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "bestScore": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "strength": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "dueAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "GrammarTopicResult": {
+        "required": [
+          "slug",
+          "correct",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "correct": {
+            "maximum": 50,
+            "minimum": 0,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "total": {
+            "maximum": 50,
+            "minimum": 1,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -5427,6 +5966,21 @@
           },
           "summary": {
             "type": "string"
+          },
+          "section": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "exerciseCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
           }
         }
       },
@@ -6763,7 +7317,8 @@
           "Listen",
           "Spell",
           "FindError",
-          "DayChest"
+          "DayChest",
+          "Grammar"
         ]
       },
       "PetActivityRequest": {
@@ -7996,6 +8551,23 @@
               "string"
             ],
             "format": "int32"
+          },
+          "section": {
+            "maxLength": 64,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "exercises": {
+            "maxItems": 60,
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/GrammarExerciseDto"
+            }
           }
         }
       },
@@ -8607,6 +9179,22 @@
           }
         }
       },
+      "SubmitGrammarPracticeRequest": {
+        "required": [
+          "results"
+        ],
+        "type": "object",
+        "properties": {
+          "results": {
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GrammarTopicResult"
+            }
+          }
+        }
+      },
       "SubscriptionPlan": {
         "enum": [
           "Free",
@@ -8889,6 +9477,14 @@
             "default": 0
           }
         }
+      },
+      "TopicStatus": {
+        "enum": [
+          "New",
+          "Learning",
+          "Due",
+          "Mastered"
+        ]
       },
       "TranslationDto": {
         "required": [
