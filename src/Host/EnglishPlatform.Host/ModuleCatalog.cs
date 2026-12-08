@@ -7,6 +7,7 @@ using EnglishPlatform.Identity.Infrastructure;
 using EnglishPlatform.LearningProfiles.Infrastructure;
 using EnglishPlatform.LearningSessions.Infrastructure;
 using EnglishPlatform.Pets.Infrastructure;
+using EnglishPlatform.Social.Infrastructure;
 using EnglishPlatform.SpacedRepetition.Infrastructure;
 using EnglishPlatform.Users.Infrastructure;
 using EnglishPlatform.Vocabulary.Infrastructure;
@@ -29,5 +30,6 @@ internal static class ModuleCatalog
         new AiModule(),
         new AnalyticsModule(),
         new PetsModule(),
+        new SocialModule(),
     ];
 }

@@ -109,6 +109,19 @@ export const routes: Routes = [
     loadComponent: () => import('./features/placement/plan').then((m) => m.Plan),
   },
   {
+    path: 'friends',
+    canActivate: [authGuard],
+    children: [
+      { path: '', title: 'Друзья', loadComponent: () => import('./features/friends/friends-page').then((m) => m.FriendsPage) },
+      { path: ':id', title: 'В гостях', loadComponent: () => import('./features/friends/friend-visit').then((m) => m.FriendVisit) },
+    ],
+  },
+  {
+    path: 'u/:nickname',
+    title: 'Приглашение',
+    loadComponent: () => import('./features/friends/invite-page').then((m) => m.InvitePage),
+  },
+  {
     path: 'grammar',
     canActivate: [authGuard],
     children: [

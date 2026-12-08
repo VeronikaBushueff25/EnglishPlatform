@@ -1,3 +1,4 @@
+using EnglishPlatform.Vocabulary.Application;
 using EnglishPlatform.Vocabulary.Domain;
 using Shouldly;
 
@@ -13,6 +14,14 @@ public sealed class VocabularyDomainTests
     [InlineData(null, "")]
     public void Normalizes_text_for_search_and_duplicates(string? input, string expected) =>
         TextNormalizer.Normalize(input).ShouldBe(expected);
+
+    [Fact]
+    public void Splits_translations_into_meanings_for_synonyms()
+    {
+        UserWordsReader.MeaningKeys(["Справиться (с), совладать", "управлять; обращаться"])
+            .ShouldBe(["справиться", "совладать", "управлять", "обращаться"], ignoreOrder: true);
+        UserWordsReader.MeaningKeys(["справиться"]).Overlaps(UserWordsReader.MeaningKeys(["Справиться (с чем-то)"])).ShouldBeTrue();
+    }
 
     [Theory]
     [InlineData("/ˈæpl/", "ˈæpl")]

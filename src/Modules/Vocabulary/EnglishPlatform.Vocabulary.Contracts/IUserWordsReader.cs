@@ -37,6 +37,9 @@ public interface IUserWordsReader
     /// </summary>
     Task<IReadOnlyList<string>> GetDistractorsAsync(Guid userId, Guid wordId, int count, CancellationToken cancellationToken);
 
-    /// <summary>Английские слова для выбора «перевод → слово»: того же типа и части речи, похожей длины.</summary>
+    /// <summary>Английские слова для выбора «перевод → слово»: того же типа и части речи, похожей длины, и не синонимы самого слова.</summary>
     Task<IReadOnlyList<string>> GetEnglishDistractorsAsync(Guid userId, Guid wordId, int count, CancellationToken cancellationToken);
+
+    /// <summary>Другие слова пользователя, у которых совпадает хотя бы один перевод: handle и cope with — оба «справиться».</summary>
+    Task<IReadOnlyList<string>> GetSynonymsAsync(Guid userId, Guid wordId, CancellationToken cancellationToken);
 }

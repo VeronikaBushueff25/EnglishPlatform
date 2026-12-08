@@ -23,6 +23,15 @@
           <ng-icon name="lucideChartColumn" />
           <span class="hidden md:inline">Статистика</span>
         </a>
+        <a hlmBtn variant="ghost" size="sm" routerLink="/friends" routerLinkActive="text-primary" class="nav-tip" aria-label="Друзья">
+          <span class="relative inline-flex">
+            <ng-icon name="lucideUsers" />
+            @if (badge.count() > 0) {
+              <span class="bg-rose-200 text-rose-900 dark:bg-rose-400/35 dark:text-rose-50 absolute -top-2 -left-2.5 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-semibold tabular-nums">{{ badge.count() > 9 ? '9+' : badge.count() }}</span>
+            }
+          </span>
+          <span class="hidden lg:inline">Друзья</span>
+        </a>
         <a hlmBtn variant="ghost" size="sm" routerLink="/pet" routerLinkActive="text-primary" class="nav-tip nav-tip-lg" aria-label="Питомец">
           <ng-icon name="lucidePawPrint" />
           <span class="hidden lg:inline">Питомец</span>

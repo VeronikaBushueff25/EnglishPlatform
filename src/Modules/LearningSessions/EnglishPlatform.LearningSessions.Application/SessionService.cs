@@ -223,6 +223,14 @@ public sealed class SessionService(
                 }
 
                 task = exercises.Build(exerciseWord, mode, distractors, preferences);
+                if (task.Kind == ExerciseKind.TypeWord)
+                {
+                    IReadOnlyList<string> synonyms = await words.GetSynonymsAsync(session.UserId, word.Id, cancellationToken);
+                    if (synonyms.Count > 0)
+                    {
+                        task = task with { Synonyms = synonyms };
+                    }
+                }
             }
 
             session.SetTask(task.TaskId, JsonSerializer.Serialize(task, Json), now);
@@ -318,6 +326,12 @@ public sealed class SessionService(
         }
 
         ReviewRating rating = Rate(options, task.Kind, check.Verdict, request.UsedHint, request.ElapsedMs, item.IsNew && item.Repeats == 0);
+        if (check.IsSynonym && rating == ReviewRating.Easy)
+        {
+            // Вспомнили синоним, а не само слово — засчитываем, но не отпускаем слово надолго.
+            rating = ReviewRating.Good;
+        }
+
         ReviewOutcome outcome = await scheduler.ReviewAsync(userId, item.CardId, rating, now, request.ElapsedMs, cancellationToken);
 
         await exercises.RecordAsync(

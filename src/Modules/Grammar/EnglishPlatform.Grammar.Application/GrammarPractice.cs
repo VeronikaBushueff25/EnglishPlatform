@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using EnglishPlatform.Analytics.Contracts;
+using EnglishPlatform.BuildingBlocks.Events;
+using EnglishPlatform.Grammar.Contracts;
 using EnglishPlatform.BuildingBlocks.Results;
 using EnglishPlatform.BuildingBlocks.Security;
 using EnglishPlatform.Grammar.Domain;
@@ -88,6 +90,7 @@ public sealed class GrammarPractice(
     ISkillLevelsReader levels,
     IWeaknessReader weaknesses,
     ICurrentUser currentUser,
+    IEventBus eventBus,
     TimeProvider time)
 {
     public const int DefaultCount = 10;
@@ -217,6 +220,7 @@ public sealed class GrammarPractice(
             .ToDictionaryAsync(p => p.TopicId, cancellationToken);
 
         var updated = new List<GrammarTopicProgressDto>();
+        var mastered = new List<GrammarTopic>();
         foreach (IGrouping<string, GrammarTopicResult> group in request.Results.GroupBy(r => r.Slug.Trim().ToLowerInvariant()))
         {
             GrammarTopic topic = topics[group.Key];
@@ -228,11 +232,22 @@ public sealed class GrammarPractice(
             }
 
             int total = group.Sum(r => r.Total);
+            bool wasMastered = progress.Strength >= TopicProgress.MasteredStrength;
             progress.Record(group.Sum(r => Math.Min(r.Correct, r.Total)), total, now);
+            if (!wasMastered && progress.StatusAt(now) == TopicStatus.Mastered)
+            {
+                mastered.Add(topic);
+            }
+
             updated.Add(ToDto(topic.Slug, progress, now));
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        foreach (GrammarTopic topic in mastered)
+        {
+            await eventBus.PublishAsync(new GrammarTopicMastered(currentUser.UserId, topic.Slug, topic.Title, now), cancellationToken);
+        }
+
         return Result.Success<IReadOnlyList<GrammarTopicProgressDto>>(updated);
     }
 

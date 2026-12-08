@@ -84,7 +84,7 @@ public sealed class PetCatalogTests
         pet.OnLessonFinished(60, 60, false, Today, Start);
         pet.OnLessonFinished(60, 60, false, Today, Start);
         pet.Level.ShouldBeGreaterThanOrEqualTo(3);
-        pet.AccessoriesFor(false, catalog).ShouldNotContain("scarf"); // выключен
+        pet.AccessoriesFor(PetPerks.None, catalog).ShouldNotContain("scarf"); // выключен
     }
 
     [Fact]

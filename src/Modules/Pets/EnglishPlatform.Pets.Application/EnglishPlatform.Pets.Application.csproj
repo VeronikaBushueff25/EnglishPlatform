@@ -6,6 +6,7 @@
     <ProjectReference Include="../../LearningSessions/EnglishPlatform.LearningSessions.Contracts/EnglishPlatform.LearningSessions.Contracts.csproj" />
     <ProjectReference Include="../../Users/EnglishPlatform.Users.Contracts/EnglishPlatform.Users.Contracts.csproj" />
     <ProjectReference Include="../../Vocabulary/EnglishPlatform.Vocabulary.Contracts/EnglishPlatform.Vocabulary.Contracts.csproj" />
+    <ProjectReference Include="../../Social/EnglishPlatform.Social.Contracts/EnglishPlatform.Social.Contracts.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
   </ItemGroup>
 

@@ -76,7 +76,8 @@ public sealed record ExerciseWord(
 
 /// <summary>
 /// Задание целиком, вместе с правильными ответами. Хранится на сервере (снимок попадает в журнал попыток),
-/// клиенту уходит без ответов.
+/// клиенту уходит без ответов. <c>Synonyms</c> — слова из словаря пользователя с тем же переводом: при вводе слова
+/// они тоже засчитываются («справиться» — handle или cope with).
 /// </summary>
 public sealed record ExerciseTask(
     Guid TaskId,
@@ -89,9 +90,11 @@ public sealed record ExerciseTask(
     IReadOnlyList<string> AcceptedAnswers,
     string? Sentence,
     string? SentenceTranslation,
-    string? Hint);
+    string? Hint,
+    IReadOnlyList<string>? Synonyms = null);
 
-public sealed record CheckResult(AnswerVerdict Verdict, ErrorTag ErrorTag, string CorrectAnswer, string Explanation);
+/// <param name="IsSynonym">Ответ — другое слово из словаря пользователя с тем же переводом: засчитан, но не как «легко».</param>
+public sealed record CheckResult(AnswerVerdict Verdict, ErrorTag ErrorTag, string CorrectAnswer, string Explanation, bool IsSynonym = false);
 
 /// <summary>Попытка ответа. <c>AttemptId</c> присылает клиент: повторная отправка того же ответа не учитывается дважды.</summary>
 public sealed record AttemptRecord(

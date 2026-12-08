@@ -91,6 +91,7 @@ public sealed class IdentityModule : IModule
         services.AddSingleton<UnsubscribeLinks>();
         services.AddScoped<IMailingService, MailingService>();
         services.AddHostedService<MailingSender>();
+        services.AddScoped<EnglishPlatform.BuildingBlocks.Events.IIntegrationEventHandler<EnglishPlatform.Social.Contracts.FriendNudged>, Email.FriendNudgeEmail>();
         services.AddScoped<IModuleInitializer, IdentityInitializer>();
     }
 

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCheck, lucideCookie, lucideDices, lucideFlame, lucideGift, lucideLock, lucideEye, lucideMessageCircleQuestion, lucideRepeat, lucideShirt, lucideSparkles, lucideVolume2 } from '@ng-icons/lucide';
+import { lucideCheck, lucideCookie, lucideDices, lucideFlame, lucideGift, lucideLock, lucideEye, lucideMessageCircleQuestion, lucideRepeat, lucideShare2, lucideShirt, lucideSparkles, lucideVolume2 } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
@@ -53,7 +53,7 @@ function writeLocal(key: string, value: string): void {
 @Component({
   selector: 'app-pet-page',
   imports: [FormsModule, RouterLink, NgIcon, PetView, PetRoom, PetQuiz, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmInputImports, HlmSpinnerImports],
-  providers: [provideIcons({ lucideCheck, lucideCookie, lucideDices, lucideFlame, lucideGift, lucideLock, lucideEye, lucideMessageCircleQuestion, lucideRepeat, lucideShirt, lucideSparkles, lucideVolume2 })],
+  providers: [provideIcons({ lucideCheck, lucideCookie, lucideDices, lucideFlame, lucideGift, lucideLock, lucideEye, lucideMessageCircleQuestion, lucideRepeat, lucideShare2, lucideShirt, lucideSparkles, lucideVolume2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .bubble::after { content: ''; position: absolute; left: 50%; bottom: -7px; translate: -50% 0; border: 7px solid transparent; border-top-color: var(--card); border-bottom: 0; }
@@ -151,6 +151,7 @@ function writeLocal(key: string, value: string): void {
               <ng-icon name="lucideShirt" class="text-primary shrink-0" />
               <span class="min-w-0 flex-1"><b>Примерка: {{ f.label }}</b> · {{ f.hint }}</span>
               @if (f.support) { <a hlmBtn size="sm" class="h-8" routerLink="/support">Поддержать</a> }
+              @if (f.invite) { <a hlmBtn size="sm" class="h-8" routerLink="/friends" [queryParams]="{ tab: 'find' }">Пригласить друга</a> }
               <button hlmBtn size="sm" variant="ghost" type="button" class="h-8" (click)="stopFitting()">Снять</button>
             </div>
           }
@@ -196,6 +197,9 @@ function writeLocal(key: string, value: string): void {
           </button>
           <button hlmBtn variant="outline" type="button" class="h-11" [disabled]="mood() === 'away'" (click)="openQuiz()">
             <ng-icon name="lucideMessageCircleQuestion" /> Ответить на вопросы
+          </button>
+          <button hlmBtn variant="outline" type="button" class="h-11" [disabled]="sharing()" (click)="sharePet()">
+            <ng-icon name="lucideShare2" /> Поделиться
           </button>
           <p class="text-muted-foreground self-center text-sm">Погладить — нажмите на питомца.</p>
         </div>
@@ -329,7 +333,7 @@ function writeLocal(key: string, value: string): void {
                 <button type="button" class="text-muted-foreground hover:text-primary hover:border-primary/50 rounded-full border border-dashed px-3 py-1.5 text-sm"
                         [class.border-primary]="tryAccessory() === a" [class.text-primary]="tryAccessory() === a"
                         [title]="'Примерить: ' + accessories[a].label" (click)="tryOn(a)">
-                  {{ accessories[a].label }} · {{ a === 'heart' ? 'за поддержку проекта' : 'с ' + accessories[a].level + ' уровня' }}
+                  {{ accessories[a].label }} · {{ a === 'heart' ? 'за поддержку проекта' : a === 'friends' ? 'за приглашение друга' : 'с ' + accessories[a].level + ' уровня' }}
                 </button>
               }
             }
@@ -443,7 +447,7 @@ export class PetPage {
   /** Примерка закрытой вещи: видна на питомце или в комнате, но не сохраняется. */
   protected readonly tryAccessory = signal<PetAccessory | null>(null);
   protected readonly tryDecor = signal<string | null>(null);
-  protected readonly fitting = signal<{ label: string; hint: string; support: boolean } | null>(null);
+  protected readonly fitting = signal<{ label: string; hint: string; support: boolean; invite?: boolean } | null>(null);
   private readonly words = signal<PetWord[]>([]);
   private readonly tick = signal(0);
   protected readonly night = signal(isNight());
@@ -452,6 +456,33 @@ export class PetPage {
   protected readonly petData = computed(() => this.store.pet() ?? null);
   protected readonly speciesKey = computed(() => toSpecies(this.petData()?.species));
   protected readonly stage = computed(() => (this.petData() ? stageOf(this.petData()!) : 'baby'));
+  protected readonly sharing = signal(false);
+
+  /** Картинка питомца в комнате — для сторис и мессенджеров. */
+  protected async sharePet(): Promise<void> {
+    const pet = this.petData();
+    if (!pet) return;
+    this.sharing.set(true);
+    try {
+      const { renderPetCard, sharePetCard } = await import('./pet-share');
+      const blob = await renderPetCard({
+        species: this.speciesKey(),
+        palette: pet.palette,
+        accessory: pet.accessory ?? null,
+        stage: this.stage(),
+        mood: this.mood() === 'sleeping' || this.mood() === 'away' ? 'happy' : this.mood(),
+        name: pet.name,
+        level: n(pet.level),
+        streak: n(pet.streak),
+        room: document.querySelector<SVGSVGElement>('#pet-room app-pet-room svg'),
+      });
+      if ((await sharePetCard(blob, pet.name)) === 'downloaded') toast.success('Картинка сохранена — можно выложить в сторис');
+    } catch {
+      toast.error('Не получилось сделать картинку.');
+    } finally {
+      this.sharing.set(false);
+    }
+  }
   protected readonly unlockedDecor = computed(() => (this.petData()?.decor ?? []).filter((d) => d.unlocked).map((d) => d.key));
   protected readonly roomDecor = computed(() => {
     const extra = this.tryDecor();
@@ -679,7 +710,9 @@ export class PetPage {
     this.tryDecor.set(null);
     this.tryAccessory.set(accessory);
     const support = accessory === 'heart';
-    this.fitting.set({ label: a.label, hint: support ? 'дарится тем, кто поддержал проект' : `откроется с ${a.level} уровня`, support });
+    const invite = accessory === 'friends';
+    const hint = support ? 'дарится тем, кто поддержал проект' : invite ? 'дарится за друга, который пришёл по вашей ссылке' : `откроется с ${a.level} уровня`;
+    this.fitting.set({ label: a.label, hint, support, invite });
     this.show('happy', 1800);
     this.showRoom();
   }

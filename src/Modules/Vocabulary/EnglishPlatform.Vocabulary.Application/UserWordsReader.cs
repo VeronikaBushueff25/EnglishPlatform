@@ -72,17 +72,23 @@ public sealed class UserWordsReader(IVocabularyDb db, IWordFrequency frequency) 
         }
 
         // Правдоподобные варианты: тот же тип и часть речи, длина ±40%; сначала свои слова, затем общая база.
-        var own = await db.UserWords.AsNoTracking()
-            .Where(w => w.UserId == userId && w.Id != wordId && w.NormalizedText != word.NormalizedText)
-            .Select(w => new { w.Text, w.Type, w.PartOfSpeech })
-            .Take(CandidatePool)
-            .ToListAsync(cancellationToken);
-        var shared = await db.Lexemes.AsNoTracking()
-            .Where(l => l.NormalizedText != word.NormalizedText && l.Type == word.Type)
-            .OrderBy(l => l.Id)
+        // Синоним среди вариантов сделал бы два правильных ответа: слова с общим переводом не берём.
+        HashSet<string> meanings = MeaningKeys(word.Translations);
+        var own = (await db.UserWords.AsNoTracking()
+                .Where(w => w.UserId == userId && w.Id != wordId && w.NormalizedText != word.NormalizedText)
+                .Select(w => new { w.Text, w.Type, w.PartOfSpeech, w.Translations })
+                .Take(CandidatePool)
+                .ToListAsync(cancellationToken))
+            .Where(w => !meanings.Overlaps(MeaningKeys(w.Translations)))
+            .ToList();
+        var shared = (await db.Lexemes.AsNoTracking()
+                .Where(l => l.NormalizedText != word.NormalizedText && l.Type == word.Type)
+                .OrderBy(l => l.Id)
+                .Take(CandidatePool)
+                .ToListAsync(cancellationToken))
+            .Where(l => !meanings.Overlaps(MeaningKeys(l.TranslationsFor(Lexeme.DefaultLanguage))))
             .Select(l => new { l.Text, l.Type, l.PartOfSpeech })
-            .Take(CandidatePool)
-            .ToListAsync(cancellationToken);
+            .ToList();
 
         int length = word.Text.Length;
         return own.Select(c => (c.Text, c.Type, c.PartOfSpeech, Own: true))
@@ -96,6 +102,53 @@ public sealed class UserWordsReader(IVocabularyDb db, IWordFrequency frequency) 
             .Take(count)
             .Select(c => c.Text)
             .ToList();
+    }
+
+    public async Task<IReadOnlyList<string>> GetSynonymsAsync(Guid userId, Guid wordId, CancellationToken cancellationToken)
+    {
+        UserWord? word = await db.UserWords.AsNoTracking().SingleOrDefaultAsync(w => w.Id == wordId && w.UserId == userId, cancellationToken);
+        if (word is null)
+        {
+            return [];
+        }
+
+        HashSet<string> meanings = MeaningKeys(word.Translations);
+        if (meanings.Count == 0)
+        {
+            return [];
+        }
+
+        var others = await db.UserWords.AsNoTracking()
+            .Where(w => w.UserId == userId && w.Id != wordId && w.NormalizedText != word.NormalizedText)
+            .Select(w => new { w.Text, w.Translations })
+            .ToListAsync(cancellationToken);
+        return others.Where(w => meanings.Overlaps(MeaningKeys(w.Translations)))
+            .Select(w => w.Text)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Значения из переводов для сравнения: «справиться (с), совладать» → «справиться», «совладать».
+    /// Пояснения в скобках и регистр не важны.
+    /// </summary>
+    public static HashSet<string> MeaningKeys(IEnumerable<string> translations)
+    {
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string translation in translations)
+        {
+            string text = System.Text.RegularExpressions.Regex.Replace(TextNormalizer.Normalize(translation), @"\([^)]*\)", " ");
+            foreach (string part in text.Split([',', ';', '/'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                string key = string.Join(' ', part.Split(' ', StringSplitOptions.RemoveEmptyEntries)).Trim('.', '!', '?', '…');
+                if (key.Length > 1)
+                {
+                    keys.Add(key);
+                }
+            }
+        }
+
+        return keys;
     }
 
     public async Task<IReadOnlyList<string>> GetDistractorsAsync(Guid userId, Guid wordId, int count, CancellationToken cancellationToken)

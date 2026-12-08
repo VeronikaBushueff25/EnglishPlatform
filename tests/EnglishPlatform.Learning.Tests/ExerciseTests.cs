@@ -41,6 +41,25 @@ public sealed class ExerciseTests
     }
 
     [Fact]
+    public void Accepts_a_synonym_from_the_dictionary_when_typing()
+    {
+        ExerciseTask task = Typed("handle") with { Synonyms = ["cope with", "manage"] };
+
+        CheckResult synonym = AnswerChecker.Check(task, "Cope with");
+        synonym.Verdict.ShouldBe(AnswerVerdict.Correct);
+        synonym.IsSynonym.ShouldBeTrue();
+        synonym.Explanation.ShouldContain("cope with");
+        synonym.Explanation.ShouldContain("handle");
+
+        CheckResult exact = AnswerChecker.Check(task, "handle");
+        exact.IsSynonym.ShouldBeFalse();
+        AnswerChecker.Check(task, "deal with").Verdict.ShouldBe(AnswerVerdict.Wrong);
+
+        // В предложении с пропуском нужно именно загаданное слово.
+        AnswerChecker.Check(task with { Kind = ExerciseKind.FillGap }, "cope with").Verdict.ShouldBe(AnswerVerdict.Wrong);
+    }
+
+    [Fact]
     public void Fill_gap_wants_the_form_from_the_sentence()
     {
         ExerciseTask task = Typed("deny", ExerciseKind.FillGap, answer: "denied");

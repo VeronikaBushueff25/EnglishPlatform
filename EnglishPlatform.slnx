@@ -50,6 +50,12 @@
     <Project Path="src/Modules/LearningSessions/EnglishPlatform.LearningSessions.Domain/EnglishPlatform.LearningSessions.Domain.csproj" />
     <Project Path="src/Modules/LearningSessions/EnglishPlatform.LearningSessions.Infrastructure/EnglishPlatform.LearningSessions.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Social/">
+    <Project Path="src/Modules/Social/EnglishPlatform.Social.Application/EnglishPlatform.Social.Application.csproj" />
+    <Project Path="src/Modules/Social/EnglishPlatform.Social.Contracts/EnglishPlatform.Social.Contracts.csproj" />
+    <Project Path="src/Modules/Social/EnglishPlatform.Social.Domain/EnglishPlatform.Social.Domain.csproj" />
+    <Project Path="src/Modules/Social/EnglishPlatform.Social.Infrastructure/EnglishPlatform.Social.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Pets/">
     <Project Path="src/Modules/Pets/EnglishPlatform.Pets.Application/EnglishPlatform.Pets.Application.csproj" />
     <Project Path="src/Modules/Pets/EnglishPlatform.Pets.Contracts/EnglishPlatform.Pets.Contracts.csproj" />

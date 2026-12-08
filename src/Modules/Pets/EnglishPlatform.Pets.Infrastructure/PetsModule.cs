@@ -5,6 +5,7 @@ using EnglishPlatform.BuildingBlocks.Infrastructure.Persistence;
 using EnglishPlatform.BuildingBlocks.Security;
 using EnglishPlatform.LearningSessions.Contracts;
 using EnglishPlatform.Pets.Application;
+using EnglishPlatform.Pets.Contracts;
 using EnglishPlatform.Pets.Domain;
 using EnglishPlatform.Vocabulary.Contracts;
 using Microsoft.AspNetCore.Builder;
@@ -28,6 +29,7 @@ public sealed class PetsModule : IModule
         services.AddScoped<IPetsDb>(sp => sp.GetRequiredService<PetsDb>());
         services.AddScoped<PetDays>();
         services.AddScoped<PetService>();
+        services.AddScoped<IPetDirectory, PetDirectory>();
         services.AddSingleton<PetCatalogCache>();
         services.AddScoped<PetCatalogs>();
         services.AddScoped<PetStats>();
@@ -107,15 +109,65 @@ public sealed class PetsModule : IModule
 
 public sealed record MyPetResponse(PetDto? Pet);
 
-public sealed class PetsDb(DbContextOptions<PetsDb> options) : ModuleDbContext(options), IPetsDb
+public sealed class PetsDb(DbContextOptions<PetsDb> options, IEventBus? eventBus = null) : ModuleDbContext(options), IPetsDb
 {
     public const string SchemaName = "pets";
+
+    private static readonly int[] StreakMilestones = [7, 14, 30, 50, 100, 150, 200, 365, 500, 1000];
+    private static readonly int[] WordMilestones = [50, 100, 250, 500, 1000, 2000, 3000, 5000, 10000];
 
     public override string Schema => SchemaName;
 
     public DbSet<Pet> Pets => Set<Pet>();
 
     public DbSet<PetCatalogRecord> Catalog => Set<PetCatalogRecord>();
+
+    /// <summary>
+    /// После сохранения сообщаем о достижениях питомца (новый уровень, серия, слова) — для ленты друзей.
+    /// Сравниваем то, что было в базе, с тем, что сохраняем, поэтому неважно, какое дело привело к достижению.
+    /// </summary>
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        List<PetMilestone> milestones = eventBus is null ? [] : Milestones();
+        int saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        foreach (PetMilestone milestone in milestones)
+        {
+            await eventBus!.PublishAsync(milestone, cancellationToken);
+        }
+
+        return saved;
+    }
+
+    private List<PetMilestone> Milestones()
+    {
+        var list = new List<PetMilestone>();
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        foreach (var entry in ChangeTracker.Entries<Pet>().Where(e => e.State == EntityState.Modified))
+        {
+            Pet pet = entry.Entity;
+            string species = pet.Species.ToString().ToLowerInvariant();
+            int levelBefore = Pet.LevelAt(entry.Property(p => p.Xp).OriginalValue);
+            if (pet.Level > levelBefore)
+            {
+                list.Add(new PetMilestone(pet.Id, "Level", pet.Level, pet.Name, species, now));
+            }
+
+            int streakBefore = entry.Property(p => p.StudyStreak).OriginalValue;
+            if (pet.StudyStreak != streakBefore && StreakMilestones.Contains(pet.StudyStreak))
+            {
+                list.Add(new PetMilestone(pet.Id, "Streak", pet.StudyStreak, pet.Name, species, now));
+            }
+
+            int wordsBefore = entry.Property(p => p.WordsAdded).OriginalValue;
+            int? words = WordMilestones.Where(m => wordsBefore < m && pet.WordsAdded >= m).Select(m => (int?)m).LastOrDefault();
+            if (words is { } reached)
+            {
+                list.Add(new PetMilestone(pet.Id, "Words", reached, pet.Name, species, now));
+            }
+        }
+
+        return list;
+    }
 }
 
 internal sealed class PetConfiguration : IEntityTypeConfiguration<Pet>

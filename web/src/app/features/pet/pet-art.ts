@@ -9,7 +9,7 @@ import { signal } from '@angular/core';
 export type PetSpecies = 'cat' | 'corgi' | 'hamster';
 export type PetMood = 'idle' | 'happy' | 'eating' | 'hungry' | 'sad' | 'sleeping' | 'playing' | 'walking' | 'away';
 export type PetStage = 'baby' | 'teen' | 'adult';
-export type PetAccessory = 'heart' | 'bow' | 'scarf' | 'glasses' | 'hat' | 'crown';
+export type PetAccessory = 'heart' | 'friends' | 'bow' | 'scarf' | 'glasses' | 'hat' | 'crown';
 
 export interface PetPalette {
   label: string;
@@ -71,6 +71,8 @@ export const SPECIES_LABELS: Record<PetSpecies, string> = { cat: 'Котик', c
 export const ACCESSORIES: Record<PetAccessory, { label: string; level: number; enabled?: boolean }> = {
   // Сердечко — не за уровень, а в благодарность за поддержку проекта (level 0 — особый случай).
   heart: { label: 'Сердечко', level: 0 },
+  // Медальон дружбы — за приглашение друга (тоже особый, level 0).
+  friends: { label: 'Медальон дружбы', level: 0 },
   bow: { label: 'Бантик', level: 2 },
   scarf: { label: 'Шарф', level: 3 },
   glasses: { label: 'Очки', level: 4 },
@@ -197,6 +199,29 @@ function scarf(species: PetSpecies): string {
     </g>`;
 }
 
+/** Медальон дружбы: шнурок по шее и золотой кружок с двумя сердечками. */
+function pendant(species: PetSpecies): string {
+  const [y, w, k, sag] = ANCHORS[species].neck;
+  const f = (v: number) => +v.toFixed(1);
+  const cord = f(w * 0.78);
+  // У хомяка лапки прямо под шеей — медальон висит ниже них, на животе.
+  const drop = species === 'hamster' ? 22 : 0;
+  const top = f(y + 6.5 * sag);
+  const cy = f(y + 9 * sag + 9 * k + drop);
+  const r = f(8.5 * Math.min(1.25, k));
+  return `
+    <g class="acc acc-friends">
+      <path d="M${f(100 - cord)} ${f(y - 1)} Q100 ${f(y + 13 * sag)} ${f(100 + cord)} ${f(y - 1)}" fill="none" stroke="#8B5E34" stroke-width="2.4" stroke-linecap="round"/>
+      ${drop ? `<path d="M100 ${top} V${f(cy - r)}" stroke="#8B5E34" stroke-width="2" stroke-linecap="round"/>` : ''}
+      <circle cx="100" cy="${cy}" r="${r}" fill="#FFC83D" stroke="#C98A00" stroke-width="2"/>
+      <g transform="translate(100 ${cy}) scale(${f(r / 8.5)})">
+        <path d="M-4.2 3 C -9 -0.5 -8.5 -5 -5.6 -5 C -4.4 -5 -3.7 -4.1 -3.4 -3.3 C -3.1 -4.1 -2.4 -5 -1.2 -5 C 1.7 -5 2.2 -0.5 -4.2 3 Z" fill="#F25C7A" transform="translate(1.8 1)"/>
+        <path d="M2.8 3 C -2 -0.5 -1.5 -5 1.4 -5 C 2.6 -5 3.3 -4.1 3.6 -3.3 C 3.9 -4.1 4.6 -5 5.8 -5 C 8.7 -5 9.2 -0.5 2.8 3 Z" fill="#5BA8D9" transform="translate(-0.4 1)"/>
+      </g>
+      <circle cx="${f(100 - r * 0.35)}" cy="${f(cy - r * 0.45)}" r="${f(r * 0.18)}" fill="#fff" opacity=".8"/>
+    </g>`;
+}
+
 // ---------- Звери ----------
 
 function cat(): string {
@@ -210,6 +235,7 @@ function cat(): string {
     <path d="M80 176 C 78 150, 88 136, 100 136 C 112 136, 122 150, 120 176 Z" fill="var(--belly)"/>
     <path d="M66 150 q6 2 8 8 M134 150 q-6 2 -8 8" fill="none" stroke="var(--stripe)" stroke-width="3.5" stroke-linecap="round"/>
     ${scarf('cat')}
+    ${pendant('cat')}
   </g>
   <g class="paw paw-l"><ellipse cx="84" cy="179" rx="13" ry="8.5" fill="var(--fur)" ${O}/><path d="M81 182 v-3 M87 182 v-3" stroke="var(--line)" stroke-width="1.8" stroke-linecap="round" opacity=".5"/></g>
   <g class="paw paw-r"><ellipse cx="116" cy="179" rx="13" ry="8.5" fill="var(--fur)" ${O}/><path d="M113 182 v-3 M119 182 v-3" stroke="var(--line)" stroke-width="1.8" stroke-linecap="round" opacity=".5"/></g>
@@ -248,6 +274,7 @@ function corgi(): string {
     <path d="M58 178 C 52 142, 70 120, 100 120 C 130 120, 148 142, 142 178 Z" fill="var(--fur)" ${O}/>
     <path d="M76 178 C 74 150, 86 132, 100 132 C 114 132, 126 150, 124 178 Z" fill="var(--belly)"/>
     ${scarf('corgi')}
+    ${pendant('corgi')}
   </g>
   <g class="paw paw-l"><ellipse cx="84" cy="180" rx="13" ry="8" fill="var(--belly)" ${O}/></g>
   <g class="paw paw-r"><ellipse cx="116" cy="180" rx="13" ry="8" fill="var(--belly)" ${O}/></g>
@@ -304,6 +331,7 @@ function hamster(): string {
     ${headAccessories('hamster')}
   </g>
   ${scarf('hamster')}
+  ${pendant('hamster')}
   <g class="hands">
     <g class="seed"><ellipse cx="100" cy="140" rx="9" ry="12" fill="#F6E7BC" stroke="#8A6A2B" stroke-width="2"/><path d="M100 131 v18" stroke="#8A6A2B" stroke-width="1.6" opacity=".55"/></g>
     <ellipse class="hand hand-l" cx="88" cy="150" rx="8" ry="6" fill="var(--inner)" ${O}/>

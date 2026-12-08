@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { IsActiveMatchOptions, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideBookOpen, lucideChartColumn, lucideGamepad2, lucideLogOut, lucidePawPrint, lucidePlay, lucideShieldCheck, lucideUserRound } from './core/header-icons';
+import { lucideBookOpen, lucideChartColumn, lucideGamepad2, lucideLogOut, lucidePawPrint, lucidePlay, lucideShieldCheck, lucideUserRound, lucideUsers } from './core/header-icons';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmToaster } from '@spartan-ng/helm/sonner';
 import { Api } from './core/api/api';
@@ -14,17 +14,19 @@ import { PetCompanion } from './features/pet/pet-companion';
 import { EmailBanner } from './shared/email-banner';
 import { SupportStatus } from './shared/support-status';
 import { AccentSetting } from './shared/accent';
+import { SocialBadge } from './shared/social-badge';
 
 @Component({
   selector: 'app-root',
   imports: [RouterOutlet, RouterLink, RouterLinkActive, NgIcon, HlmButtonImports, HlmToaster, PetCompanion, EmailBanner],
-  providers: [provideIcons({ lucideBookOpen, lucideChartColumn, lucideGamepad2, lucideLogOut, lucidePawPrint, lucidePlay, lucideShieldCheck, lucideUserRound })],
+  providers: [provideIcons({ lucideBookOpen, lucideChartColumn, lucideGamepad2, lucideLogOut, lucidePawPrint, lucidePlay, lucideShieldCheck, lucideUserRound, lucideUsers })],
   templateUrl: './app.html',
   host: { class: 'flex min-h-dvh flex-col' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class App {
   protected readonly auth = inject(AuthService);
+  protected readonly badge = inject(SocialBadge);
   private readonly api = inject(Api);
   private readonly i18n = inject(I18n);
   private readonly support = inject(SupportStatus);

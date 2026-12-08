@@ -113,6 +113,15 @@ public static class AnswerChecker
             return new CheckResult(AnswerVerdict.Correct, ErrorTag.None, correct, "Верно!");
         }
 
+        // Другое слово из словаря с тем же переводом (handle / cope with): по смыслу верно, но загадано это слово.
+        if (task.Kind == ExerciseKind.TypeWord
+            && task.Synonyms?.FirstOrDefault(s => Normalize(s) is { Length: > 0 } n && (Same(given, n) || Same(StripArticle(given), StripArticle(n)))) is { } synonym)
+        {
+            return new CheckResult(
+                AnswerVerdict.Correct, ErrorTag.None, correct,
+                $"Тоже верно: «{synonym}» в вашем словаре значит то же самое. А здесь загадано «{correct}» — запомните и его.", IsSynonym: true);
+        }
+
         if (accepted.Any(a => Same(StripArticle(given), StripArticle(a))))
         {
             return new CheckResult(AnswerVerdict.Almost, ErrorTag.Article, correct, $"Почти: пропущен или лишний артикль. Правильно — «{correct}».");

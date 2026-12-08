@@ -38,6 +38,15 @@ public enum PetActionResult
 }
 
 /// <summary>Учебные дела, о которых питомец просит и за которые благодарит.</summary>
+/// <summary>Особые аксессуары не за уровень: за поддержку проекта и за приглашение друга.</summary>
+[Flags]
+public enum PetPerks
+{
+    None = 0,
+    Supporter = 1,
+    Friend = 2,
+}
+
 public enum PetActivity
 {
     Lesson,
@@ -291,12 +300,45 @@ public sealed class Pet : Entity<Guid>
     /// <summary>Сердечко — не за уровень, а в благодарность за поддержку проекта.</summary>
     public const string SupporterAccessory = "heart";
 
+    /// <summary>Медальон дружбы — тем, кто пригласил друга, и тем, кто пришёл по приглашению.</summary>
+    public const string FriendAccessory = "friends";
+
     public IReadOnlyList<string> UnlockedAccessories => PetCatalog.Default.AccessoriesFor(Level);
 
-    public IReadOnlyList<string> AccessoriesFor(bool supporter, PetCatalog? catalog = null)
+    public IReadOnlyList<string> AccessoriesFor(PetPerks perks, PetCatalog? catalog = null)
     {
         IReadOnlyList<string> unlocked = (catalog ?? PetCatalog.Default).AccessoriesFor(Level);
-        return supporter ? [SupporterAccessory, .. unlocked] : unlocked;
+        List<string> special = [];
+        if (perks.HasFlag(PetPerks.Supporter))
+        {
+            special.Add(SupporterAccessory);
+        }
+
+        if (perks.HasFlag(PetPerks.Friend))
+        {
+            special.Add(FriendAccessory);
+        }
+
+        return [.. special, .. unlocked];
+    }
+
+    /// <summary>Уровень при таком опыте.</summary>
+    public static int LevelAt(int xp)
+    {
+        int level = 1;
+        while (xp >= XpForLevel(level + 1))
+        {
+            level++;
+        }
+
+        return level;
+    }
+
+    /// <summary>Друг угостил: +1 угощение в запас (не больше максимума).</summary>
+    public void ReceiveTreat(DateTimeOffset now)
+    {
+        Settle(now);
+        Treats = Math.Min(MaxTreats, Treats + 1);
     }
 
     public int CounterValue(DecorCounter counter) => counter switch
@@ -507,10 +549,13 @@ public sealed class Pet : Entity<Guid>
         return true;
     }
 
-    /// <summary>Надеть аксессуар (null — снять). Только открытые по уровню (и сердечко — тем, кто поддержал проект).</summary>
-    public bool Wear(string? accessory, bool supporter = false, PetCatalog? catalog = null)
+    /// <summary>
+    /// Надеть аксессуар (null — снять). Только открытые по уровню, сердечко — тем, кто поддержал проект,
+    /// медальон дружбы — за приглашение друга.
+    /// </summary>
+    public bool Wear(string? accessory, PetPerks perks = PetPerks.None, PetCatalog? catalog = null)
     {
-        if (accessory is not null && accessory != Accessory && !AccessoriesFor(supporter, catalog).Contains(accessory))
+        if (accessory is not null && accessory != Accessory && !AccessoriesFor(perks, catalog).Contains(accessory))
         {
             return false;
         }
