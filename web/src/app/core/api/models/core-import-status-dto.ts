@@ -7,8 +7,10 @@ export interface CoreImportStatusDto {
   baseSize: (number | string);
   current: (string | null);
   finishedAt: (string | null);
+  label?: (string | null);
   levels: Array<CefrLevel>;
   missing: (number | string);
+  note?: (string | null);
   processed: (number | string);
   running: boolean;
   startedAt: (string | null);

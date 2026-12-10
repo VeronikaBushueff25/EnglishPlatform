@@ -5,6 +5,7 @@ namespace EnglishPlatform.Vocabulary.Application.Dictionary;
 /// <summary>
 /// Статья внешнего словаря, приведённая к модели нашей базы: одна часть речи одного слова.
 /// <c>LemmaOf</c> — если это форма другого слова (buried → bury, ovaries → ovary).
+/// <c>MainGlosses</c> — английские толкования первых значений: по ним видно, о чём слово в первую очередь.
 /// </summary>
 public sealed record DictionaryEntry(
     string Text,
@@ -13,7 +14,8 @@ public sealed record DictionaryEntry(
     string? Transcription,
     IReadOnlyList<string> Translations,
     IReadOnlyList<string> Examples,
-    string? LemmaOf);
+    string? LemmaOf,
+    string? MainGlosses = null);
 
 /// <summary>Внешний словарь не ответил (сеть, таймаут) — это не «слова нет», пользователю стоит попробовать позже.</summary>
 public sealed class DictionaryUnavailableException(string message, Exception? inner = null) : Exception(message, inner);

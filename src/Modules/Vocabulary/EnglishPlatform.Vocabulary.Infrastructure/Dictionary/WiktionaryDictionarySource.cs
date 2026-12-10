@@ -24,6 +24,21 @@ public sealed class DictionaryOptions
 
     /// <summary>Сколько хранить ответ «слова нет»: словарь пополняется, через неделю спросим снова.</summary>
     public int NotFoundCacheDays { get; set; } = 7;
+
+    /// <summary>API Викисловаря: списки слов тематических категорий.</summary>
+    public string WiktionaryApiUrl { get; set; } = "https://en.wiktionary.org/w/api.php";
+
+    /// <summary>Слова, близкие по смыслу (Datamuse).</summary>
+    public string DatamuseUrl { get; set; } = "https://api.datamuse.com/words";
+
+    /// <summary>Сколько хранить список слов темы: категории Викисловаря пополняются медленно.</summary>
+    public int TopicCacheDays { get; set; } = 30;
+
+    /// <summary>
+    /// User-Agent для API Викисловаря и Datamuse. Правила Wikimedia просят назвать приложение и контакт (сайт или почту),
+    /// иначе запросы быстрее упираются в ограничение (429): например, «Owlish/1.0 (https://example.com; admin@example.com)».
+    /// </summary>
+    public string TopicsUserAgent { get; set; } = "EnglishPlatform/1.0 (vocabulary topics)";
 }
 
 /// <summary>

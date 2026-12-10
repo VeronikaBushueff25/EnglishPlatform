@@ -55,6 +55,10 @@ export type { ListLexemes$Params as ListLexemes$Params } from './fn/vocabulary/l
 export { listLexemes as listLexemes } from './fn/vocabulary/list-lexemes';
 export type { GetLexeme$Params as GetLexeme$Params } from './fn/vocabulary/get-lexeme';
 export { getLexeme as getLexeme } from './fn/vocabulary/get-lexeme';
+export type { SuggestTopics$Params as SuggestTopics$Params } from './fn/vocabulary/suggest-topics';
+export { suggestTopics as suggestTopics } from './fn/vocabulary/suggest-topics';
+export type { LoadTopicWords$Params as LoadTopicWords$Params } from './fn/vocabulary/load-topic-words';
+export { loadTopicWords as loadTopicWords } from './fn/vocabulary/load-topic-words';
 export type { Speak$Params as Speak$Params } from './fn/speech/speak';
 export { speak as speak } from './fn/speech/speak';
 export type { LookupWord$Params as LookupWord$Params } from './fn/dictionary/lookup-word';

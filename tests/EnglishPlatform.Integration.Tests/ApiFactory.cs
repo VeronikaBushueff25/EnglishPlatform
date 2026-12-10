@@ -68,6 +68,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.RemoveAll<IDictionarySource>();
             services.AddSingleton<FakeDictionarySource>();
             services.AddSingleton<IDictionarySource>(sp => sp.GetRequiredService<FakeDictionarySource>());
+            services.RemoveAll<EnglishPlatform.Vocabulary.Application.Topics.ITopicWordSource>();
+            services.AddSingleton<EnglishPlatform.Vocabulary.Application.Topics.ITopicWordSource, FakeTopicWordSource>();
             services.RemoveAll<IExampleSource>();
             services.AddSingleton<IExampleSource, FakeExampleSource>();
             services.RemoveAll<EnglishPlatform.Vocabulary.Application.Speech.ISpeechSynthesizer>();

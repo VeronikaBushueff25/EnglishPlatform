@@ -1,6 +1,7 @@
 using EnglishPlatform.BuildingBlocks.Infrastructure.Http;
 using EnglishPlatform.BuildingBlocks.Security;
 using EnglishPlatform.Vocabulary.Application.Dictionary;
+using EnglishPlatform.Vocabulary.Application.Topics;
 using EnglishPlatform.Vocabulary.Infrastructure.Dictionary;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -22,6 +23,21 @@ internal static class DictionaryEndpoints
             .Produces<LookupResultDto>()
             .Produces(StatusCodes.Status404NotFound);
 
+        RouteGroupBuilder topics = api.MapGroup("/topics").WithTags("Vocabulary").RequireAuthorization();
+
+        topics.MapGet("/", async (string? search, TopicWords service, CancellationToken ct) =>
+                TypedResults.Ok(await service.SuggestAsync(search, ct)))
+            .WithName("SuggestTopics")
+            .WithSummary("Темы для подсказки: каталог тем и уже созданные, с числом слов в общей базе");
+
+        topics.MapPost("/load", async (LoadTopicRequest request, TopicWords service, CancellationToken ct) =>
+                (await service.LoadAsync(request, ct)).ToHttpResult())
+            .WithValidation<LoadTopicRequest>()
+            .RequireRateLimiting(RateLimitPolicies.Dictionary)
+            .WithName("LoadTopicWords")
+            .WithSummary("Подгрузить порцию слов темы из словаря в общую базу (тема создаётся при первой подгрузке)")
+            .Produces<TopicLoadResultDto>();
+
         RouteGroupBuilder suggestions = api.MapGroup("/my-words/suggestions").WithTags("My words").RequireAuthorization();
 
         suggestions.MapGet("/", async (int? offset, int? limit, WordSuggestions service, CancellationToken ct) =>
@@ -42,10 +58,10 @@ internal static class DictionaryEndpoints
             .WithName("GetCoreImport");
 
         admin.MapPost("/import", (StartCoreImportRequest request, CoreVocabularyImport import) =>
-                import.Start(request.Levels, request.Limit) ? Results.Accepted() : Results.Conflict())
+                import.Start(request) ? Results.Accepted() : Results.Conflict())
             .WithValidation<StartCoreImportRequest>()
             .WithName("StartCoreImport")
-            .WithSummary("Пополнить общую базу словами списков CEFR выбранных уровней (в фоне)")
+            .WithSummary("Пополнить общую базу в фоне: слова CEFR, фразовые глаголы, идиомы, фразы или слова темы")
             .Produces(StatusCodes.Status202Accepted)
             .Produces(StatusCodes.Status409Conflict);
 

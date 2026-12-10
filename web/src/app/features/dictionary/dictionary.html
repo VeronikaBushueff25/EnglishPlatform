@@ -41,12 +41,37 @@
     </button>
   </div>
 
+  @if (tab() === 'base') {
+    <app-topic-picker [current]="activeTopic()?.name ?? null" (picked)="pickTopic($event)" (cleared)="clearTopic()" />
+  }
+
   <app-lexeme-filters
     [(value)]="filter"
     [sortable]="tab() === 'base'"
-    [categories]="categories.hasValue() ? categories.value() : []"
+    [categories]="tab() === 'mine' && categories.hasValue() ? categories.value() : []"
     [placeholder]="tab() === 'mine' ? 'Искать в моих словах' : 'Искать слово или перевод'"
   />
+
+  @if (tab() === 'base' && activeTopic(); as t) {
+    <section class="bg-primary/5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border px-4 py-3" aria-live="polite">
+      <div class="min-w-0 flex-1 text-sm">
+        <p class="font-medium">Тема «{{ t.name }}»@if (filter().type; as type) {<span class="font-normal"> · {{ typeLabels[type] }}</span>}@if (t.categoryId) {<span class="text-muted-foreground font-normal"> · в базе: {{ t.total }}</span>}</p>
+        @if (topicLoading()) {
+          <p class="text-muted-foreground flex items-center gap-2 text-xs"><hlm-spinner class="size-3.5" aria-hidden="true" /> Ищем слова в словаре — это займёт до 15 секунд…</p>
+        } @else if (t.nothingNew || !t.hasMore) {
+          <p class="text-muted-foreground text-xs">Новых слов по теме больше не нашлось.</p>
+        } @else {
+          <p class="text-muted-foreground text-xs">Слов мало? Подгрузим ещё из словаря — самые употребительные первыми. Учитывается и выбранный тип.</p>
+        }
+      </div>
+      @if (t.hasMore && !t.nothingNew) {
+        <button hlmBtn variant="outline" size="sm" type="button" [disabled]="topicLoading()" (click)="loadTopic()">
+          <ng-icon name="lucidePlus" />
+          Подгрузить ещё слова
+        </button>
+      }
+    </section>
+  }
 
   @if (loadError(); as message) {
     <app-error-alert [message]="message" />

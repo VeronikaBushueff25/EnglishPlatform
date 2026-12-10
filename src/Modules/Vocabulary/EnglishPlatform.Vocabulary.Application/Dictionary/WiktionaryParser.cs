@@ -71,7 +71,8 @@ public static class WiktionaryParser
                 Transcription(root),
                 translations,
                 Examples(root),
-                lemma));
+                lemma,
+                MainGlosses(root)));
         }
 
         // Сначала статьи с переводом; формы (без перевода) — после.
@@ -325,6 +326,32 @@ public static class WiktionaryParser
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Сколько первых значений считаются главными (для подбора слов по теме). Одно: уже второе значение уводит
+    /// в сторону (priest — «священник», а вторым значением — колотушка для рыбы).
+    /// </summary>
+    public const int MainSenses = 1;
+
+    /// <summary>Английские толкования первых <see cref="MainSenses"/> значений одной строкой.</summary>
+    private static string? MainGlosses(JsonElement root)
+    {
+        if (!root.TryGetProperty("senses", out JsonElement senses) || senses.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var glosses = new List<string>();
+        foreach (JsonElement sense in senses.EnumerateArray().Take(MainSenses))
+        {
+            if (sense.TryGetProperty("glosses", out JsonElement list) && list.ValueKind == JsonValueKind.Array)
+            {
+                glosses.AddRange(list.EnumerateArray().Where(g => g.ValueKind == JsonValueKind.String).Select(g => g.GetString()!));
+            }
+        }
+
+        return glosses.Count > 0 ? string.Join(' ', glosses) : null;
     }
 
     private static List<string> Categories(JsonElement root)

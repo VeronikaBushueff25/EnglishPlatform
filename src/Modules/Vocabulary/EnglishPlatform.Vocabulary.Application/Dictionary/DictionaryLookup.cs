@@ -113,7 +113,9 @@ public sealed class DictionaryLookup(
     /// Находит слово в базе или берёт из словаря и сохраняет. Возвращает единицы базы (не больше <see cref="MaxEntriesPerWord"/>)
     /// и начальную форму, если искали форму слова.
     /// </summary>
-    public async Task<(List<Lexeme> Lexemes, string? Lemma)> FindOrImportAsync(string text, CancellationToken cancellationToken)
+    /// <param name="withExample">Искать пример с переводом (Tatoeba) — ещё один сетевой запрос; при пакетной подгрузке его
+    /// можно пропустить: пример подтянется, когда слово откроют.</param>
+    public async Task<(List<Lexeme> Lexemes, string? Lemma)> FindOrImportAsync(string text, CancellationToken cancellationToken, bool withExample = true)
     {
         string normalized = TextNormalizer.Normalize(CleanQuery(text));
         List<Lexeme> found = await FindAsync([normalized], cancellationToken);
@@ -124,7 +126,7 @@ public sealed class DictionaryLookup(
 
         try
         {
-            return await ImportAsync(normalized, 0, cancellationToken);
+            return await ImportAsync(normalized, 0, cancellationToken, withExample);
         }
         catch (DictionaryUnavailableException)
         {
@@ -252,7 +254,7 @@ public sealed class DictionaryLookup(
         return result;
     }
 
-    private async Task<(List<Lexeme>, string?)> ImportAsync(string text, int depth, CancellationToken cancellationToken)
+    private async Task<(List<Lexeme>, string?)> ImportAsync(string text, int depth, CancellationToken cancellationToken, bool withExample = true)
     {
         IReadOnlyList<DictionaryEntry> entries = await source.LookupAsync(text, cancellationToken);
         List<DictionaryEntry> translated = entries.Where(e => e.Translations.Count > 0).ToList();
@@ -273,7 +275,7 @@ public sealed class DictionaryLookup(
                 return (existing, lemma);
             }
 
-            (List<Lexeme> imported, string? _) = await ImportAsync(lemma, depth + 1, cancellationToken);
+            (List<Lexeme> imported, string? _) = await ImportAsync(lemma, depth + 1, cancellationToken, withExample);
             return (imported, lemma);
         }
 
@@ -285,13 +287,13 @@ public sealed class DictionaryLookup(
             lemmaLexemes = await FindAsync([TextNormalizer.Normalize(formLemma)], cancellationToken);
             if (lemmaLexemes.Count == 0)
             {
-                (lemmaLexemes, string? _) = await ImportAsync(formLemma, depth + 1, cancellationToken);
+                (lemmaLexemes, string? _) = await ImportAsync(formLemma, depth + 1, cancellationToken, withExample);
             }
         }
 
         DateTimeOffset now = time.GetUtcNow();
         // Пример с переводом из Tatoeba — один на слово.
-        TranslatedExample? withTranslation = await examples.FindAsync(translated[0].Text, cancellationToken);
+        TranslatedExample? withTranslation = withExample ? await examples.FindAsync(translated[0].Text, cancellationToken) : null;
         List<Lexeme> created = [Lexeme.FromDictionary(MergeEntries(translated, withTranslation), now)];
 
         try

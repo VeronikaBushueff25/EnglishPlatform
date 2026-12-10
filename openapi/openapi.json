@@ -2516,6 +2516,80 @@
         }
       }
     },
+    "/api/v1/topics": {
+      "get": {
+        "tags": [
+          "Vocabulary"
+        ],
+        "summary": "Темы для подсказки: каталог тем и уже созданные, с числом слов в общей базе",
+        "operationId": "SuggestTopics",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TopicSuggestionDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/topics/load": {
+      "post": {
+        "tags": [
+          "Vocabulary"
+        ],
+        "summary": "Подгрузить порцию слов темы из словаря в общую базу (тема создаётся при первой подгрузке)",
+        "operationId": "LoadTopicWords",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoadTopicRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicLoadResultDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/my-words/suggestions": {
       "get": {
         "tags": [
@@ -2626,7 +2700,7 @@
         "tags": [
           "Admin: vocabulary"
         ],
-        "summary": "Пополнить общую базу словами списков CEFR выбранных уровней (в фоне)",
+        "summary": "Пополнить общую базу в фоне: слова CEFR, фразовые глаголы, идиомы, фразы или слова темы",
         "operationId": "StartCoreImport",
         "requestBody": {
           "content": {
@@ -6036,6 +6110,18 @@
               "string"
             ],
             "format": "int32"
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -7636,6 +7722,49 @@
           "Idiom",
           "PhrasalVerb"
         ]
+      },
+      "LoadTopicRequest": {
+        "required": [
+          "slug",
+          "query"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "maxLength": 64,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "query": {
+            "maxLength": 40,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "type": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LexemeType"
+              }
+            ]
+          },
+          "partOfSpeech": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartOfSpeech"
+              }
+            ]
+          }
+        }
       },
       "LoginRequest": {
         "required": [
@@ -10464,8 +10593,10 @@
         "type": "object",
         "properties": {
           "levels": {
-            "minItems": 1,
-            "type": "array",
+            "type": [
+              "null",
+              "array"
+            ],
             "items": {
               "$ref": "#/components/schemas/CefrLevel"
             }
@@ -10480,6 +10611,33 @@
               "string"
             ],
             "format": "int32"
+          },
+          "type": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LexemeType"
+              }
+            ]
+          },
+          "partOfSpeech": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartOfSpeech"
+              }
+            ]
+          },
+          "topic": {
+            "maxLength": 40,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -10957,6 +11115,55 @@
           }
         }
       },
+      "TopicLoadResultDto": {
+        "required": [
+          "categoryId",
+          "slug",
+          "name",
+          "added",
+          "total",
+          "hasMore",
+          "dictionaryUnavailable"
+        ],
+        "type": "object",
+        "properties": {
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "added": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "dictionaryUnavailable": {
+            "type": "boolean"
+          }
+        }
+      },
       "TopicStatus": {
         "enum": [
           "New",
@@ -10964,6 +11171,42 @@
           "Due",
           "Mastered"
         ]
+      },
+      "TopicSuggestionDto": {
+        "required": [
+          "slug",
+          "name",
+          "categoryId",
+          "lexemeCount",
+          "canLoad"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "lexemeCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "canLoad": {
+            "type": "boolean"
+          }
+        }
       },
       "TranslationDto": {
         "required": [

@@ -51,6 +51,10 @@ public sealed class VocabularyModule : IModule
         services.AddScoped<IExampleSource, TatoebaExampleSource>();
         services.AddSingleton<ICefrLevels>(_ => CefrLevelResource.Load());
         services.AddScoped<DictionaryLookup>();
+        services.AddHttpClient(TopicWordSource.HttpClientName, client =>
+            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", dictionary.TopicsUserAgent));
+        services.AddScoped<EnglishPlatform.Vocabulary.Application.Topics.ITopicWordSource, TopicWordSource>();
+        services.AddScoped<EnglishPlatform.Vocabulary.Application.Topics.TopicWords>();
         services.AddScoped<WordSuggestions>();
         services.AddSingleton<CoreVocabularyImport>();
         services.AddHostedService(sp => sp.GetRequiredService<CoreVocabularyImport>());

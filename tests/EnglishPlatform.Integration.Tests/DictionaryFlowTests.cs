@@ -127,6 +127,87 @@ public sealed class DictionaryFlowTests(ApiFactory factory) : IClassFixture<ApiF
         mine.GetProperty("reviews").GetInt32().ShouldBe(0);
     }
 
+    [Fact]
+    public async Task Topic_is_suggested_by_russian_name_and_its_words_are_loaded_from_the_dictionary()
+    {
+        factory.SkipIfUnavailable();
+        HttpClient client = await UserClientAsync();
+
+        JsonElement suggestions = await GetJsonAsync(client, "/api/v1/topics?search=живот");
+        suggestions.EnumerateArray().Select(t => t.GetProperty("slug").GetString()).ShouldContain("animals");
+        (await GetJsonAsync(client, "/api/v1/topics?search=ногти")).EnumerateArray().Select(t => t.GetProperty("slug").GetString()).ShouldContain("manicure");
+
+        JsonElement loaded = await PostJsonAsync(client, "/api/v1/topics/load", new { slug = "animals" });
+        loaded.GetProperty("name").GetString().ShouldBe("Животные");
+        loaded.GetProperty("total").GetInt32().ShouldBeGreaterThanOrEqualTo(3);
+        Guid categoryId = loaded.GetProperty("categoryId").GetGuid();
+
+        JsonElement words = await GetJsonAsync(client, $"/api/v1/lexemes?categoryId={categoryId}&pageSize=50");
+        string[] texts = words.GetProperty("items").EnumerateArray().Select(w => w.GetProperty("text").GetString()!).ToArray();
+        texts.ShouldContain("otter");
+        texts.ShouldContain("walrus");
+        texts.ShouldNotContain("Lassie");
+        texts.ShouldNotContain("xqzwv");
+        texts.ShouldNotContain("drop");
+
+        // Только фразы темы: «sea otter» есть, отдельных слов нет.
+        await PostJsonAsync(client, "/api/v1/topics/load", new { slug = "animals", type = "Phrase" });
+        JsonElement phrases = await GetJsonAsync(client, $"/api/v1/lexemes?categoryId={categoryId}&type=Phrase&pageSize=50");
+        string[] phraseTexts = phrases.GetProperty("items").EnumerateArray().Select(w => w.GetProperty("text").GetString()!).ToArray();
+        phraseTexts.ShouldContain("sea otter");
+        phraseTexts.ShouldNotContain("otter");
+
+        // Всё подгружено — повтор ничего не добавляет.
+        JsonElement again = await PostJsonAsync(client, "/api/v1/topics/load", new { slug = "animals" });
+        again.GetProperty("added").GetInt32().ShouldBe(0);
+        again.GetProperty("hasMore").GetBoolean().ShouldBeFalse();
+
+        // Своя тема по-английски: слова, близкие по смыслу, и тема появляется в подсказках.
+        JsonElement custom = await PostJsonAsync(client, "/api/v1/topics/load", new { query = "puppy" });
+        custom.GetProperty("slug").GetString().ShouldBe("q-puppy");
+        custom.GetProperty("total").GetInt32().ShouldBeGreaterThanOrEqualTo(2);
+        (await GetJsonAsync(client, "/api/v1/topics?search=pup")).EnumerateArray().Select(t => t.GetProperty("slug").GetString()).ShouldContain("q-puppy");
+
+        // Непонятная тема по-русски — понятная ошибка.
+        HttpResponseMessage unknown = await client.PostAsJsonAsync("/api/v1/topics/load", new { query = "абырвалг" }, Ct);
+        unknown.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Admin_fills_the_base_with_idioms_in_the_background()
+    {
+        factory.SkipIfUnavailable();
+        EnglishPlatform.Vocabulary.Infrastructure.Dictionary.CoreVocabularyImport.Pause = TimeSpan.Zero;
+        HttpClient admin = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        JsonElement auth = await (await admin.PostAsJsonAsync("/api/v1/auth/login", new { email = ApiFactory.AdminEmail, password = ApiFactory.AdminPassword }, Ct))
+            .Content.ReadFromJsonAsync<JsonElement>(Ct);
+        admin.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.GetProperty("accessToken").GetString());
+
+        // Без уровней слова CEFR не запустить, а идиомы — можно.
+        (await admin.PostAsJsonAsync("/api/v1/admin/dictionary/import", new { levels = Array.Empty<string>(), limit = 5 }, Ct))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await admin.PostAsJsonAsync("/api/v1/admin/dictionary/import", new { levels = Array.Empty<string>(), limit = 5, type = "Idiom" }, Ct))
+            .StatusCode.ShouldBe(HttpStatusCode.Accepted);
+
+        JsonElement status = default;
+        for (int i = 0; i < 100; i++)
+        {
+            status = await GetJsonAsync(admin, "/api/v1/admin/dictionary/import");
+            if (!status.GetProperty("running").GetBoolean())
+            {
+                break;
+            }
+
+            await Task.Delay(100, Ct);
+        }
+
+        status.GetProperty("running").GetBoolean().ShouldBeFalse();
+        status.GetProperty("label").GetString().ShouldBe("Идиомы");
+        JsonElement idioms = await GetJsonAsync(admin, "/api/v1/lexemes?search=break the ice&type=Idiom");
+        idioms.GetProperty("totalCount").GetInt32().ShouldBe(1);
+        (await GetJsonAsync(admin, "/api/v1/lexemes?search=ice age")).GetProperty("totalCount").GetInt32().ShouldBe(0);
+    }
+
     private static async Task<JsonElement> GetJsonAsync(HttpClient client, string url)
     {
         HttpResponseMessage response = await client.GetAsync(url, Ct);

@@ -9,7 +9,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { Api } from '../../core/api/api';
-import { addMyWord, bulkUpdateMyWords, listCategories, listLexemes, listMyWords, setMyWordsStage } from '../../core/api/functions';
+import { addMyWord, bulkUpdateMyWords, listCategories, listLexemes, listMyWords, loadTopicWords, setMyWordsStage } from '../../core/api/functions';
 import { LexemeSummaryDto } from '../../core/api/models/lexeme-summary-dto';
 import { problemMessage } from '../../core/http/problem';
 import { ErrorAlert } from '../../shared/error-alert';
@@ -21,9 +21,19 @@ import { listMyWordProgress } from '../../core/api/fn/my-words/list-my-word-prog
 import { BulkBar, BulkChange, STAGE_OPTIONS } from './bulk-bar';
 import { ExportWords } from './export-words';
 import { EMPTY_FILTER, LexemeFilterValue, LexemeFilters, filterQuery } from './lexeme-filters';
+import { TopicChoice, TopicPicker } from './topic-picker';
 import { LEXEME_TYPE_LABELS, formatTranscription, fromBase, plural } from './vocabulary-labels';
 
 const PAGE_SIZE = 20;
+/** Если по теме в базе меньше стольких слов, при выборе сразу подгружаем ещё из словаря. */
+const TOPIC_AUTOLOAD_BELOW = 8;
+
+interface ActiveTopic extends TopicChoice {
+  total: number;
+  hasMore: boolean;
+  /** Последняя подгрузка ничего не добавила. */
+  nothingNew: boolean;
+}
 
 type Tab = 'mine' | 'base';
 
@@ -45,6 +55,7 @@ type Tab = 'mine' | 'base';
     HlmSpinnerImports,
     BulkBar,
     ExportWords,
+    TopicPicker,
   ],
   providers: [provideIcons({ lucideCheck, lucideFileUp, lucideListChecks, lucidePlus, lucideWandSparkles })],
   templateUrl: './dictionary.html',
@@ -118,6 +129,66 @@ export class Dictionary {
     const f = this.filter();
     return !!(f.search || f.type || f.level || f.categoryId);
   });
+
+  /** Тема общей базы: выбранная в поле «Тема», с числом слов и признаком «можно подгрузить ещё». */
+  protected readonly topic = signal<ActiveTopic | null>(null);
+  protected readonly topicLoading = signal(false);
+  /** Тема показывается, пока фильтр по её категории не сбросили (или пока первая подгрузка ещё идёт). */
+  protected readonly activeTopic = computed(() => {
+    const t = this.topic();
+    return t && (t.categoryId ? t.categoryId === this.filter().categoryId : this.topicLoading()) ? t : null;
+  });
+
+  protected async pickTopic(choice: TopicChoice): Promise<void> {
+    this.topic.set({ ...choice, total: choice.count, hasMore: choice.canLoad, nothingNew: false });
+    this.filter.update((f) => ({ ...f, categoryId: choice.categoryId ?? '' }));
+    // Слов по теме мало — сразу подгружаем из словаря; иначе показываем, что есть, и даём подгрузить ещё.
+    if (choice.canLoad && choice.count < TOPIC_AUTOLOAD_BELOW) {
+      await this.loadTopic();
+    }
+  }
+
+  protected clearTopic(): void {
+    this.topic.set(null);
+    this.filter.update((f) => ({ ...f, categoryId: '' }));
+  }
+
+  protected async loadTopic(): Promise<void> {
+    const t = this.topic();
+    if (!t || this.topicLoading()) return;
+    this.topicLoading.set(true);
+    try {
+      const result = await this.api.invoke(loadTopicWords, { body: { slug: t.slug || null, query: t.slug ? null : t.query, type: this.filter().type || null } });
+      const added = Number(result.added);
+      this.topic.set({
+        slug: result.slug,
+        query: null,
+        name: result.name,
+        categoryId: result.categoryId,
+        count: Number(result.total),
+        total: Number(result.total),
+        canLoad: true,
+        hasMore: result.hasMore,
+        nothingNew: added === 0 && !result.hasMore && !result.dictionaryUnavailable,
+      });
+      if (result.dictionaryUnavailable) {
+        toast.error('Словарь сейчас не отвечает — попробуйте подгрузить слова чуть позже.');
+      } else if (added > 0) {
+        toast.success(`Тема «${result.name}»: новых слов +${added}`);
+      }
+      if (result.categoryId && result.categoryId !== this.filter().categoryId) {
+        this.filter.update((f) => ({ ...f, categoryId: result.categoryId! }));
+      } else {
+        this.lexemes.reload();
+      }
+      if (added > 0) this.categories.reload();
+    } catch (e) {
+      toast.error(problemMessage(e, 'Не удалось подгрузить слова по теме.'));
+      if (!t.categoryId) this.topic.set(null);
+    } finally {
+      this.topicLoading.set(false);
+    }
+  }
 
   /** id слов общей базы, которые сейчас добавляются. */
   protected readonly adding = signal<ReadonlySet<string>>(new Set());
