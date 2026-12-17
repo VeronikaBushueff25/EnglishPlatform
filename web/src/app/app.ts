@@ -11,6 +11,7 @@ import { getMe } from './core/api/fn/profile/get-me';
 import { AuthService } from './core/auth/auth.service';
 import { I18n } from './core/i18n/i18n';
 import { PetCompanion } from './features/pet/pet-companion';
+import { PetEvent } from './features/pet/pet-event';
 import { EmailBanner } from './shared/email-banner';
 import { SupportStatus } from './shared/support-status';
 import { AccentSetting } from './shared/accent';
@@ -18,7 +19,7 @@ import { SocialBadge } from './shared/social-badge';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgIcon, HlmButtonImports, HlmToaster, PetCompanion, EmailBanner],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgIcon, HlmButtonImports, HlmToaster, PetCompanion, PetEvent, EmailBanner],
   providers: [provideIcons({ lucideBookOpen, lucideChartColumn, lucideGamepad2, lucideLogOut, lucidePawPrint, lucidePlay, lucideShieldCheck, lucideUserRound, lucideUsers })],
   templateUrl: './app.html',
   host: { class: 'flex min-h-dvh flex-col' },

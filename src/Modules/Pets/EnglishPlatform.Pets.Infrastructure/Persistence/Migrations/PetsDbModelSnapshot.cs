@@ -18,7 +18,7 @@ namespace EnglishPlatform.Pets.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("pets")
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -101,6 +101,11 @@ namespace EnglishPlatform.Pets.Infrastructure.Persistence.Migrations
                     b.Property<double>("Satiety")
                         .HasColumnType("double precision")
                         .HasColumnName("satiety");
+
+                    b.Property<string>("SeenEvent")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("seen_event");
 
                     b.Property<string>("Species")
                         .IsRequired()

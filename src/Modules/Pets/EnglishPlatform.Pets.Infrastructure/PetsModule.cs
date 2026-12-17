@@ -87,6 +87,13 @@ public sealed class PetsModule : IModule
             .WithSummary("Ответ на вопрос питомца о слове")
             .Produces<PetProgressDto>();
 
+        pet.MapPost("/events/{key}/seen", async (string key, SeePetEventRequest request, PetService service, CancellationToken ct) =>
+                (await service.SeeEventAsync(key, request, ct)).ToHttpResult())
+            .WithName("SeePetEvent")
+            .WithSummary("Поздравление с праздничным событием показано; wear — сразу надеть подарок")
+            .Produces<PetDto>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         RouteGroupBuilder admin = api.MapGroup("/admin/pets").WithTags("Admin: pets").RequireAuthorization(AppPolicies.Admin);
 
         admin.MapGet("/catalog", async (PetCatalogs catalogs, CancellationToken ct) => TypedResults.Ok(await catalogs.GetDtoAsync(ct)))
@@ -181,6 +188,7 @@ internal sealed class PetConfiguration : IEntityTypeConfiguration<Pet>
         pet.Property(p => p.Palette).HasMaxLength(Pet.MaxPaletteLength);
         pet.Property(p => p.Name).HasMaxLength(Pet.MaxNameLength);
         pet.Property(p => p.Accessory).HasMaxLength(16);
+        pet.Property(p => p.SeenEvent).HasMaxLength(PetEvents.MaxKeyLength);
         pet.OwnsMany(p => p.Quests, q =>
         {
             q.ToJson();

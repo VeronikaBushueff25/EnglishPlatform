@@ -4458,6 +4458,57 @@
         }
       }
     },
+    "/api/v1/pet/events/{key}/seen": {
+      "post": {
+        "tags": [
+          "Pet"
+        ],
+        "summary": "Поздравление с праздничным событием показано; wear — сразу надеть подарок",
+        "operationId": "SeePetEvent",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeePetEventRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/pets/catalog": {
       "get": {
         "tags": [
@@ -9134,6 +9185,48 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "event": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PetEventDto"
+              }
+            ]
+          }
+        }
+      },
+      "PetEventDto": {
+        "required": [
+          "key",
+          "title",
+          "accessory",
+          "accessoryLabel",
+          "end",
+          "gifted"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "accessory": {
+            "type": "string"
+          },
+          "accessoryLabel": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "gifted": {
+            "type": "boolean"
           }
         }
       },
@@ -10302,6 +10395,17 @@
           "showActivity": {
             "type": "boolean",
             "default": true
+          }
+        }
+      },
+      "SeePetEventRequest": {
+        "required": [
+          "wear"
+        ],
+        "type": "object",
+        "properties": {
+          "wear": {
+            "type": "boolean"
           }
         }
       },

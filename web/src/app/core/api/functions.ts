@@ -275,6 +275,8 @@ export type { RecordPetActivity$Params as RecordPetActivity$Params } from './fn/
 export { recordPetActivity as recordPetActivity } from './fn/pet/record-pet-activity';
 export type { AnswerPetQuiz$Params as AnswerPetQuiz$Params } from './fn/pet/answer-pet-quiz';
 export { answerPetQuiz as answerPetQuiz } from './fn/pet/answer-pet-quiz';
+export type { SeePetEvent$Params as SeePetEvent$Params } from './fn/pet/see-pet-event';
+export { seePetEvent as seePetEvent } from './fn/pet/see-pet-event';
 export type { AdminGetPetCatalog$Params as AdminGetPetCatalog$Params } from './fn/admin-pets/admin-get-pet-catalog';
 export { adminGetPetCatalog as adminGetPetCatalog } from './fn/admin-pets/admin-get-pet-catalog';
 export type { AdminSavePetCatalog$Params as AdminSavePetCatalog$Params } from './fn/admin-pets/admin-save-pet-catalog';

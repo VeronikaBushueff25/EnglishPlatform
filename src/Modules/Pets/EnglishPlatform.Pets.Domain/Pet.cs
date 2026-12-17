@@ -183,6 +183,9 @@ public sealed class Pet : Entity<Guid>
 
     public string? Accessory { get; private set; }
 
+    /// <summary>Праздничное событие, поздравление с которым хозяин уже видел (см. <see cref="PetEvents"/>).</summary>
+    public string? SeenEvent { get; private set; }
+
     public double Satiety { get; private set; }
 
     public double Affection { get; private set; }
@@ -305,10 +308,14 @@ public sealed class Pet : Entity<Guid>
 
     public IReadOnlyList<string> UnlockedAccessories => PetCatalog.Default.AccessoriesFor(Level);
 
-    public IReadOnlyList<string> AccessoriesFor(PetPerks perks, PetCatalog? catalog = null)
+    /// <summary>
+    /// Доступные аксессуары: особые (сердечко, медальон), подарки праздничных событий и открытые по уровню.
+    /// now — для подарков событий; null — без них.
+    /// </summary>
+    public IReadOnlyList<string> AccessoriesFor(PetPerks perks, PetCatalog? catalog = null, DateTimeOffset? now = null)
     {
         IReadOnlyList<string> unlocked = (catalog ?? PetCatalog.Default).AccessoriesFor(Level);
-        List<string> special = [];
+        List<string> special = now is { } at ? [.. PetEvents.GiftsFor(CreatedAt, at)] : [];
         if (perks.HasFlag(PetPerks.Supporter))
         {
             special.Add(SupporterAccessory);
@@ -551,16 +558,36 @@ public sealed class Pet : Entity<Guid>
 
     /// <summary>
     /// Надеть аксессуар (null — снять). Только открытые по уровню, сердечко — тем, кто поддержал проект,
-    /// медальон дружбы — за приглашение друга.
+    /// медальон дружбы — за приглашение друга, подарки праздничных событий — всем, у кого они есть.
     /// </summary>
-    public bool Wear(string? accessory, PetPerks perks = PetPerks.None, PetCatalog? catalog = null)
+    public bool Wear(string? accessory, PetPerks perks = PetPerks.None, PetCatalog? catalog = null, DateTimeOffset? now = null)
     {
-        if (accessory is not null && accessory != Accessory && !AccessoriesFor(perks, catalog).Contains(accessory))
+        if (accessory is not null && accessory != Accessory && !AccessoriesFor(perks, catalog, now).Contains(accessory))
         {
             return false;
         }
 
         Accessory = accessory;
+        return true;
+    }
+
+    /// <summary>
+    /// Хозяин увидел поздравление с событием; wear — сразу надеть подарок. false — такого события сейчас нет.
+    /// </summary>
+    public bool SeeEvent(string key, bool wear, DateTimeOffset now)
+    {
+        PetEvent? e = PetEvents.Find(key);
+        if (e is null || !e.IsActive(now))
+        {
+            return false;
+        }
+
+        SeenEvent = e.Key;
+        if (wear && e.Gifted(CreatedAt, now))
+        {
+            Accessory = e.Accessory;
+        }
+
         return true;
     }
 

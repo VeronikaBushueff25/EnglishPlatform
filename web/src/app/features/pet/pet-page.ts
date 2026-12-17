@@ -325,15 +325,15 @@ function writeLocal(key: string, value: string): void {
           <div class="flex flex-wrap gap-2 px-4">
             <button type="button" class="rounded-full border px-3 py-1.5 text-sm" [class.border-primary]="!pet.accessory" [class.text-primary]="!pet.accessory" (click)="wear(null)">Без аксессуара</button>
             @for (a of accessoryKeys; track a) {
-              @if (accessories[a].enabled === false && pet.accessory !== a) {
-                <!-- выключено в админке -->
+              @if ((accessories[a].enabled === false && pet.accessory !== a) || (a === 'santa' && !unlocked(pet, a))) {
+                <!-- выключено в админке; новогоднюю шапочку уже не получить тем, кто завёл питомца после праздника -->
               } @else if (unlocked(pet, a)) {
                 <button type="button" class="rounded-full border px-3 py-1.5 text-sm" [class.border-primary]="pet.accessory === a" [class.text-primary]="pet.accessory === a" (click)="wear(a)">{{ accessories[a].label }}</button>
               } @else {
                 <button type="button" class="text-muted-foreground hover:text-primary hover:border-primary/50 rounded-full border border-dashed px-3 py-1.5 text-sm"
                         [class.border-primary]="tryAccessory() === a" [class.text-primary]="tryAccessory() === a"
                         [title]="'Примерить: ' + accessories[a].label" (click)="tryOn(a)">
-                  {{ accessories[a].label }} · {{ a === 'heart' ? 'за поддержку проекта' : a === 'friends' ? 'за приглашение друга' : 'с ' + accessories[a].level + ' уровня' }}
+                  {{ accessories[a].label }} · {{ a === 'heart' ? 'за поддержку проекта' : a === 'friends' ? 'за приглашение друга' : a === 'santa' ? 'новогодний подарок' : 'с ' + accessories[a].level + ' уровня' }}
                 </button>
               }
             }
@@ -711,7 +711,13 @@ export class PetPage {
     this.tryAccessory.set(accessory);
     const support = accessory === 'heart';
     const invite = accessory === 'friends';
-    const hint = support ? 'дарится тем, кто поддержал проект' : invite ? 'дарится за друга, который пришёл по вашей ссылке' : `откроется с ${a.level} уровня`;
+    const hint = support
+      ? 'дарится тем, кто поддержал проект'
+      : invite
+        ? 'дарится за друга, который пришёл по вашей ссылке'
+        : accessory === 'santa'
+          ? 'дарилась на Новый год всем, у кого уже был питомец'
+          : `откроется с ${a.level} уровня`;
     this.fitting.set({ label: a.label, hint, support, invite });
     this.show('happy', 1800);
     this.showRoom();

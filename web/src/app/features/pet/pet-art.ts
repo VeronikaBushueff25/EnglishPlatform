@@ -9,7 +9,7 @@ import { signal } from '@angular/core';
 export type PetSpecies = 'cat' | 'corgi' | 'hamster';
 export type PetMood = 'idle' | 'happy' | 'eating' | 'hungry' | 'sad' | 'sleeping' | 'playing' | 'walking' | 'away';
 export type PetStage = 'baby' | 'teen' | 'adult';
-export type PetAccessory = 'heart' | 'friends' | 'bow' | 'scarf' | 'glasses' | 'hat' | 'crown';
+export type PetAccessory = 'heart' | 'friends' | 'santa' | 'bow' | 'scarf' | 'glasses' | 'hat' | 'crown';
 
 export interface PetPalette {
   label: string;
@@ -73,6 +73,8 @@ export const ACCESSORIES: Record<PetAccessory, { label: string; level: number; e
   heart: { label: 'Сердечко', level: 0 },
   // Медальон дружбы — за приглашение друга (тоже особый, level 0).
   friends: { label: 'Медальон дружбы', level: 0 },
+  // Новогодняя шапочка — подарок праздничного события всем, у кого питомец был до его конца (тоже level 0).
+  santa: { label: 'Новогодняя шапочка', level: 0 },
   bow: { label: 'Бантик', level: 2 },
   scarf: { label: 'Шарф', level: 3 },
   glasses: { label: 'Очки', level: 4 },
@@ -177,6 +179,13 @@ function headAccessories(species: PetSpecies): string {
       <path d="M-16 0 L0 -38 L16 0 Q0 6 -16 0 Z" fill="#7C6CF2" stroke="#4E3FC2" stroke-width="2.2" stroke-linejoin="round"/>
       <path d="M-9 -14 l5 3 M2 -24 l5 3 M3 -8 l5 3" stroke="#FFD166" stroke-width="3" stroke-linecap="round"/>
       <circle cy="-39" r="5" fill="#FFD166" stroke="#C99A2E" stroke-width="2"/>
+    </g>
+    <g class="acc acc-santa" transform="translate(${tx} ${ty + 4}) rotate(-6)">
+      <path d="M-19 -3 C -17 -25 -2 -39 16 -37 C 26 -36 33 -29 34 -19 C 29 -24 23 -24 19 -20 C 17 -14 18 -8 19 -3 Z" fill="#E5484D" stroke="#9E2A2E" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M-8 -22 q8 -8 18 -9" fill="none" stroke="#FF8A8E" stroke-width="2.6" stroke-linecap="round" opacity=".7"/>
+      <circle cx="34" cy="-17" r="6.5" fill="#FFFFFF" stroke="#C9CED8" stroke-width="2"/>
+      <rect x="-24" y="-8" width="48" height="11" rx="5.5" fill="#FFFFFF" stroke="#C9CED8" stroke-width="2"/>
+      <path d="M-16 -3 h2 M-6 -2 h2 M5 -3 h2 M14 -2 h2" stroke="#E3E7EE" stroke-width="2.4" stroke-linecap="round"/>
     </g>
     <g class="acc acc-crown" transform="translate(${tx} ${ty + 3})">
       <path d="M-20 0 L-21 -18 L-10 -8 L0 -23 L10 -8 L21 -18 L20 0 Q0 5 -20 0 Z" fill="#FFC83D" stroke="#C98A00" stroke-width="2.2" stroke-linejoin="round"/>

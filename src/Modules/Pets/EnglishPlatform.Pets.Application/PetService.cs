@@ -54,7 +54,17 @@ public sealed record PetDto(
     IReadOnlyList<PetQuestDto> Quests,
     IReadOnlyList<PetDecorDto> Decor,
     IReadOnlyList<string> Accessories,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    PetEventDto? Event = null);
+
+/// <summary>
+/// Идущее праздничное событие, поздравление с которым хозяин ещё не видел: показать один раз и предложить надеть подарок.
+/// Gifted — подарок есть у этого питомца.
+/// </summary>
+public sealed record PetEventDto(string Key, string Title, string Accessory, string AccessoryLabel, DateTimeOffset End, bool Gifted);
+
+/// <summary>Поздравление с событием показано; Wear — сразу надеть подарок.</summary>
+public sealed record SeePetEventRequest(bool Wear);
 
 /// <summary>Ответ на учебное дело: питомец и просьбы, которые только что выполнены (для поздравления).</summary>
 public sealed record PetProgressDto(PetDto Pet, IReadOnlyList<PetQuestDto> Completed);
@@ -100,6 +110,7 @@ public static class PetErrors
     public static readonly Error NoTreats = Error.Conflict("pet.no_treats", "Угощения закончились — пройдите занятие, чтобы заработать ещё");
     public static readonly Error Full = Error.Conflict("pet.full", "Питомец сыт — покормите попозже");
     public static readonly Error Away = Error.Conflict("pet.away", "Питомец ушёл гулять — вернётся, когда вы позанимаетесь");
+    public static readonly Error NoEvent = Error.NotFound("pet.no_event", "Этот праздник уже закончился");
     public static readonly Error ServerActivity = Error.Validation("pet.server_activity", "Это дело засчитывается само");
 }
 
@@ -195,7 +206,7 @@ public sealed class PetService(IPetsDb db, ICurrentUser currentUser, IEventBus e
 
         DateTimeOffset now = days.Now;
         (DateOnly today, PetPerks supporter) = await days.UserDayAsync(pet.Id, now, cancellationToken);
-        if (!pet.Wear(string.IsNullOrWhiteSpace(request.Accessory) ? null : request.Accessory, supporter, catalog))
+        if (!pet.Wear(string.IsNullOrWhiteSpace(request.Accessory) ? null : request.Accessory, supporter, catalog, now))
         {
             return PetErrors.LockedAccessory;
         }
@@ -288,6 +299,25 @@ public sealed class PetService(IPetsDb db, ICurrentUser currentUser, IEventBus e
         return new PetProgressDto(ToDto(pet, now, today, await catalogs.GetAsync(cancellationToken), supporter), completed.Select(ToDto).ToList());
     }
 
+    /// <summary>Хозяин увидел поздравление с праздничным событием (и, может быть, сразу надел подарок).</summary>
+    public async Task<Result<PetDto>> SeeEventAsync(string key, SeePetEventRequest request, CancellationToken cancellationToken)
+    {
+        Pet? pet = await FindAsync(cancellationToken);
+        if (pet is null)
+        {
+            return PetErrors.NotFound;
+        }
+
+        DateTimeOffset now = days.Now;
+        if (!pet.SeeEvent(key, request.Wear, now))
+        {
+            return PetErrors.NoEvent;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return await DtoAsync(pet, now, cancellationToken);
+    }
+
     private async Task<PetDto> DtoAsync(Pet pet, DateTimeOffset now, CancellationToken cancellationToken)
     {
         (DateOnly today, PetPerks supporter) = await days.UserDayAsync(pet.Id, now, cancellationToken);
@@ -334,8 +364,11 @@ public sealed class PetService(IPetsDb db, ICurrentUser currentUser, IEventBus e
                 int progress = pet.CounterValue(d.Counter);
                 return new PetDecorDto(d.Key, d.Counter.ToString(), d.Target, Math.Min(progress, d.Target), progress >= d.Target, d.Label);
             }).ToList(),
-            pet.AccessoriesFor(supporter, catalog),
-            pet.CreatedAt);
+            pet.AccessoriesFor(supporter, catalog, now),
+            pet.CreatedAt,
+            PetEvents.Unseen(pet.SeenEvent, now) is { } e
+                ? new PetEventDto(e.Key, e.Title, e.Accessory, e.AccessoryLabel, e.End, e.Gifted(pet.CreatedAt, now))
+                : null);
     }
 }
 

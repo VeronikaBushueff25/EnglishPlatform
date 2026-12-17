@@ -9,6 +9,7 @@ import { recordPetActivity } from '../../core/api/fn/pet/record-pet-activity';
 import { updatePet } from '../../core/api/fn/pet/update-pet';
 import { changePetSpecies } from '../../core/api/fn/pet/change-pet-species';
 import { getPetCatalog } from '../../core/api/fn/pet/get-pet-catalog';
+import { seePetEvent } from '../../core/api/fn/pet/see-pet-event';
 import { ChangePetSpeciesRequest } from '../../core/api/models/change-pet-species-request';
 import { PetCatalogDto } from '../../core/api/models/pet-catalog-dto';
 import { AdoptPetRequest } from '../../core/api/models/adopt-pet-request';
@@ -115,6 +116,11 @@ export class PetStore {
     } catch {
       // приватный режим — настройка живёт до перезагрузки
     }
+  }
+
+  /** Поздравление с праздничным событием показано; wear — сразу надеть подарок. */
+  async seeEvent(key: string, wear: boolean): Promise<PetDto> {
+    return this.keep(await this.api.invoke(seePetEvent, { key, body: { wear } }));
   }
 
   private keep(pet: PetDto): PetDto {

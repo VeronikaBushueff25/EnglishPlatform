@@ -178,6 +178,7 @@ function problems(d: Draft): string[] {
             <hlm-native-select selectClass="h-9 text-sm" class="w-full" aria-label="Аксессуар" [ngModel]="fitAccessory()" (ngModelChange)="fitAccessory.set($event)">
               <option value="">Без аксессуара</option>
               <option value="heart">Сердечко</option>
+              <option value="santa">Новогодняя шапочка</option>
               @for (a of draft()!.accessories; track a.key) { <option [value]="a.key">{{ a.label }}</option> }
             </hlm-native-select>
             <hlm-native-select selectClass="h-9 text-sm" class="w-full" aria-label="Настроение" [ngModel]="fitMood()" (ngModelChange)="fitMood.set($event)">
@@ -282,6 +283,10 @@ function problems(d: Draft): string[] {
                       <span>Сердечко (поддержка)</span>
                       <span class="text-muted-foreground tabular-nums">{{ countOf(s.wearing, 'heart') }}</span>
                     </li>
+                    <li class="flex items-center justify-between gap-2 text-sm">
+                      <span>Новогодняя шапочка (подарок)</span>
+                      <span class="text-muted-foreground tabular-nums">{{ countOf(s.wearing, 'santa') }}</span>
+                    </li>
                   </ul>
                 </section>
                 <section hlmCard class="gap-2 py-4">
@@ -362,6 +367,7 @@ function problems(d: Draft): string[] {
                         <hlm-native-select selectClass="h-9 text-sm" class="w-full" aria-label="Аксессуар" [ngModel]="accessory()" (ngModelChange)="accessory.set($event)">
                           <option value="">Без аксессуара</option>
                           <option value="heart">Сердечко</option>
+                          <option value="santa">Новогодняя шапочка</option>
                           @for (a of draft()!.accessories; track a.key) { <option [value]="a.key">{{ a.label }}</option> }
                         </hlm-native-select>
                       </div>
