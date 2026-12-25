@@ -7,6 +7,7 @@ export interface ReadingTextDto {
   id: string;
   isPublished: boolean;
   level: CefrLevel;
+  own?: boolean;
   readAt?: (string | null);
   title: string;
   topic: (string | null);

@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { adminGuard, authGuard, guestGuard } from './core/auth/auth.guards';
+import { plusGuard } from './shared/plus-status';
 
 /**
  * Каждая область экранов (вход, тест уровня, словарь, занятие, статистика, админка)
@@ -52,6 +53,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/pet/pet-lab').then((m) => m.PetLab),
   },
   {
+    path: 'plus',
+    title: 'Owlish Plus',
+    canActivate: [plusGuard],
+    loadComponent: () => import('./features/plus/plus-page').then((m) => m.PlusPage),
+  },
+  {
     path: 'support',
     title: 'Поддержать Owlish',
     loadComponent: () => import('./features/support/support-page').then((m) => m.SupportPage),
@@ -79,6 +86,7 @@ export const routes: Routes = [
       { path: 'listen', title: 'На слух', loadComponent: () => import('./features/practice/games-extra').then((m) => m.ListenGame) },
       { path: 'spell', title: 'Напиши слово', loadComponent: () => import('./features/practice/games-extra').then((m) => m.SpellGame) },
       { path: 'find-error', title: 'Найди ошибку', loadComponent: () => import('./features/practice/find-error').then((m) => m.FindError) },
+      { path: 'subtitles', title: 'Субтитры', loadComponent: () => import('./features/practice/subtitles').then((m) => m.Subtitles) },
     ],
   },
   {
@@ -250,6 +258,12 @@ export const routes: Routes = [
     title: 'Категории',
     canActivate: [adminGuard],
     loadComponent: () => import('./features/admin/categories/admin-categories').then((m) => m.AdminCategories),
+  },
+  {
+    path: 'admin/plus',
+    title: 'Plus',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./features/admin/plus/admin-plus').then((m) => m.AdminPlus),
   },
   {
     path: 'admin/users',

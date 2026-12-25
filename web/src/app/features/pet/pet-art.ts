@@ -9,7 +9,10 @@ import { signal } from '@angular/core';
 export type PetSpecies = 'cat' | 'corgi' | 'hamster';
 export type PetMood = 'idle' | 'happy' | 'eating' | 'hungry' | 'sad' | 'sleeping' | 'playing' | 'walking' | 'away';
 export type PetStage = 'baby' | 'teen' | 'adult';
-export type PetAccessory = 'heart' | 'friends' | 'santa' | 'bow' | 'scarf' | 'glasses' | 'hat' | 'crown';
+export type PetAccessory = 'heart' | 'friends' | 'santa' | 'star' | 'gradcap' | 'bow' | 'scarf' | 'glasses' | 'hat' | 'crown';
+
+/** Вещи подписчиков Plus (как Pet.PlusAccessories на сервере). */
+export const PLUS_ACCESSORIES: readonly PetAccessory[] = ['star', 'gradcap'];
 
 export interface PetPalette {
   label: string;
@@ -31,17 +34,20 @@ export const PALETTES: Record<PetSpecies, Record<string, PetPalette>> = {
     black: { label: 'Чёрный', fur: '#3D3B4A', shade: '#2C2A37', belly: '#575566', stripe: 'transparent', inner: '#B9868B', nose: '#D98A98', eye: '#F0C64E', pupil: '#1C1B22', line: '#1C1B22' },
     white: { label: 'Белый', fur: '#FBF8F3', shade: '#E7E0D6', belly: '#FFFFFF', stripe: 'transparent', inner: '#F6BDB8', nose: '#F09AA0', eye: '#5BA8D9', pupil: '#24303B', line: '#B8AC9C' },
     tabby: { label: 'Полосатый', fur: '#B8916A', shade: '#9C764F', belly: '#F4E9DC', stripe: '#6E5137', inner: '#EDB2A6', nose: '#D98478', eye: '#3A5B2B', pupil: '#1F2A19', line: '#5B4129' },
+    galaxy: { label: 'Космический', fur: '#5B4BB7', shade: '#45389A', belly: '#C9C2F5', stripe: '#F5D76E', inner: '#E7A6D8', nose: '#F29AC8', eye: '#7FE3E0', pupil: '#1D1838', line: '#2A2160' },
   },
   corgi: {
     red: { label: 'Рыжий', fur: '#E8914A', shade: '#CC742F', belly: '#FFF8F0', stripe: '#E8914A', inner: '#F4B8A0', nose: '#2C2530', eye: '#2C2530', pupil: '#2C2530', line: '#8E4E1C' },
     fawn: { label: 'Песочный', fur: '#E9BA79', shade: '#D29C55', belly: '#FFF9F0', stripe: '#E9BA79', inner: '#F4C4AE', nose: '#2C2530', eye: '#2C2530', pupil: '#2C2530', line: '#94683A' },
     tricolor: { label: 'Триколор', fur: '#3B3541', shade: '#2A2530', belly: '#FFF8F0', stripe: '#D78F4B', inner: '#C99A8E', nose: '#1E1A22', eye: '#2C2530', pupil: '#2C2530', line: '#1E1A22' },
+    merle: { label: 'Голубой мерль', fur: '#9AA9BF', shade: '#7D8CA4', belly: '#FFFFFF', stripe: '#4A5468', inner: '#E7B3B5', nose: '#2C2530', eye: '#5BA8D9', pupil: '#1E2430', line: '#4A5468' },
   },
   hamster: {
     golden: { label: 'Золотистый', fur: '#E8AB62', shade: '#D08F45', belly: '#FFF3E1', stripe: '#E8AB62', inner: '#F4B3AE', nose: '#EE8F98', eye: '#2B2230', pupil: '#2B2230', line: '#93622B' },
     white: { label: 'Белый', fur: '#FBF7F1', shade: '#E6DDD1', belly: '#FFFFFF', stripe: '#FBF7F1', inner: '#F5BABA', nose: '#F09AA3', eye: '#8E2F45', pupil: '#5E1B2C', line: '#B6A897' },
     gray: { label: 'Серый', fur: '#9FA5B1', shade: '#838A98', belly: '#EEF0F4', stripe: '#9FA5B1', inner: '#EDB4B6', nose: '#E58F9A', eye: '#2B2230', pupil: '#2B2230', line: '#5A606D' },
     chocolate: { label: 'Шоколадный', fur: '#8C5F42', shade: '#734B32', belly: '#F2E2D2', stripe: '#8C5F42', inner: '#D9A39C', nose: '#D98390', eye: '#1F181C', pupil: '#1F181C', line: '#4A2F1F' },
+    panda: { label: 'Панда', fur: '#FFFFFF', shade: '#E4E4EA', belly: '#FFFFFF', stripe: '#2E2B36', inner: '#F2B8C0', nose: '#2E2B36', eye: '#2E2B36', pupil: '#2E2B36', line: '#2E2B36' },
   },
 };
 
@@ -62,6 +68,13 @@ export const BUILT_IN_PALETTES: Record<PetSpecies, readonly string[]> = {
   hamster: Object.keys(PALETTES.hamster),
 };
 
+/** Окрасы Plus: «вид:окрас». Встроенные — здесь, добавленные администратором — из каталога. */
+export const PLUS_PALETTES = new Set<string>(['cat:galaxy', 'corgi:merle', 'hamster:panda']);
+
+export function isPlusPalette(species: PetSpecies, palette: string): boolean {
+  return PLUS_PALETTES.has(`${species}:${palette}`);
+}
+
 /** Меняется, когда пришёл каталог с сервера, — рисунки с новыми цветами перерисовываются. */
 export const catalogVersion = signal(0);
 
@@ -75,6 +88,9 @@ export const ACCESSORIES: Record<PetAccessory, { label: string; level: number; e
   friends: { label: 'Медальон дружбы', level: 0 },
   // Новогодняя шапочка — подарок праздничного события всем, у кого питомец был до его конца (тоже level 0).
   santa: { label: 'Новогодняя шапочка', level: 0 },
+  // Вещи Plus — пока действует подписка (тоже level 0).
+  star: { label: 'Звёздочка Plus', level: 0 },
+  gradcap: { label: 'Шапочка выпускника', level: 0 },
   bow: { label: 'Бантик', level: 2 },
   scarf: { label: 'Шарф', level: 3 },
   glasses: { label: 'Очки', level: 4 },
@@ -186,6 +202,18 @@ function headAccessories(species: PetSpecies): string {
       <circle cx="34" cy="-17" r="6.5" fill="#FFFFFF" stroke="#C9CED8" stroke-width="2"/>
       <rect x="-24" y="-8" width="48" height="11" rx="5.5" fill="#FFFFFF" stroke="#C9CED8" stroke-width="2"/>
       <path d="M-16 -3 h2 M-6 -2 h2 M5 -3 h2 M14 -2 h2" stroke="#E3E7EE" stroke-width="2.4" stroke-linecap="round"/>
+    </g>
+    <g class="acc acc-star" transform="translate(${bx} ${by}) rotate(-12)">
+      <path d="M0 -13 L3.8 -4.2 L13 -3.6 L6 2.6 L8.2 11.8 L0 6.8 L-8.2 11.8 L-6 2.6 L-13 -3.6 L-3.8 -4.2 Z" fill="#FFD166" stroke="#C98A00" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M-4 -3 q2 -3 5 -3" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".85"/>
+      <path d="M15 -14 v6 M12 -11 h6" stroke="#B9A8FF" stroke-width="2" stroke-linecap="round"/>
+    </g>
+    <g class="acc acc-gradcap" transform="translate(${tx} ${ty + 2}) rotate(-5)">
+      <path d="M-14 -6 V2 Q0 9 14 2 V-6" fill="#2F2A44" stroke="#1B1729" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M-30 -10 L0 -22 L30 -10 L0 2 Z" fill="#3E3760" stroke="#1B1729" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M0 -10 L20 -4 V8" fill="none" stroke="#FFC83D" stroke-width="2" stroke-linecap="round"/>
+      <path d="M17 7 l3 9 l3 -9 Z" fill="#FFC83D" stroke="#C98A00" stroke-width="1.6" stroke-linejoin="round"/>
+      <circle cy="-10" r="2.6" fill="#FFC83D"/>
     </g>
     <g class="acc acc-crown" transform="translate(${tx} ${ty + 3})">
       <path d="M-20 0 L-21 -18 L-10 -8 L0 -23 L10 -8 L21 -18 L20 0 Q0 5 -20 0 Z" fill="#FFC83D" stroke="#C98A00" stroke-width="2.2" stroke-linejoin="round"/>

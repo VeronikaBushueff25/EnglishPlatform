@@ -45,6 +45,7 @@ public enum PetPerks
     None = 0,
     Supporter = 1,
     Friend = 2,
+    Plus = 4,
 }
 
 public enum PetActivity
@@ -235,6 +236,17 @@ public sealed class Pet : Entity<Guid>
     public static bool IsKnownPalette(PetSpecies species, string palette, PetCatalog? catalog = null) =>
         (catalog ?? PetCatalog.Default).IsKnownPalette(species, palette);
 
+    /// <summary>Окрас Plus — только с Plus.</summary>
+    public static bool CanUsePalette(PetSpecies species, string palette, PetCatalog? catalog, PetPerks perks) =>
+        perks.HasFlag(PetPerks.Plus) || !(catalog ?? PetCatalog.Default).IsPlusPalette(species, palette);
+
+    /// <summary>
+    /// Окрас, которым питомец рисуется: окрас Plus без Plus (подписка закончилась) — первый обычный. Сохранённый
+    /// окрас не меняется: продлил Plus — питомец снова такой, как был.
+    /// </summary>
+    public string PaletteFor(PetPerks perks, PetCatalog? catalog = null) =>
+        CanUsePalette(Species, Palette, catalog, perks) ? Palette : (catalog ?? PetCatalog.Default).FirstPalette(Species);
+
     public static Pet Adopt(Guid userId, PetSpecies species, string palette, string name, DateTimeOffset now) =>
         new(userId, species, palette, name.Trim(), now);
 
@@ -306,6 +318,9 @@ public sealed class Pet : Entity<Guid>
     /// <summary>Медальон дружбы — тем, кто пригласил друга, и тем, кто пришёл по приглашению.</summary>
     public const string FriendAccessory = "friends";
 
+    /// <summary>Аксессуары подписчиков Plus: заколка-звёздочка и шапочка выпускника.</summary>
+    public static readonly IReadOnlyList<string> PlusAccessories = ["star", "gradcap"];
+
     public IReadOnlyList<string> UnlockedAccessories => PetCatalog.Default.AccessoriesFor(Level);
 
     /// <summary>
@@ -324,6 +339,11 @@ public sealed class Pet : Entity<Guid>
         if (perks.HasFlag(PetPerks.Friend))
         {
             special.Add(FriendAccessory);
+        }
+
+        if (perks.HasFlag(PetPerks.Plus))
+        {
+            special.AddRange(PlusAccessories);
         }
 
         return [.. special, .. unlocked];
@@ -528,10 +548,15 @@ public sealed class Pet : Entity<Guid>
 
     public void Rename(string name) => Name = name.Trim();
 
-    public bool Restyle(string palette, PetCatalog? catalog = null)
+    public bool Restyle(string palette, PetCatalog? catalog = null, PetPerks perks = PetPerks.None)
     {
         // Свой нынешний окрас можно оставить, даже если администратор его выключил.
         if (palette != Palette && !IsKnownPalette(Species, palette, catalog))
+        {
+            return false;
+        }
+
+        if (!CanUsePalette(Species, palette, catalog, perks))
         {
             return false;
         }
@@ -544,9 +569,9 @@ public sealed class Pet : Entity<Guid>
     /// Сменить питомца на другого зверька. Уровень, опыт, угощения, достижения и комната остаются — меняется только вид
     /// и окрас (окрас должен быть у нового вида).
     /// </summary>
-    public bool ChangeSpecies(PetSpecies species, string palette, PetCatalog? catalog = null)
+    public bool ChangeSpecies(PetSpecies species, string palette, PetCatalog? catalog = null, PetPerks perks = PetPerks.None)
     {
-        if (!IsKnownPalette(species, palette, catalog))
+        if (!IsKnownPalette(species, palette, catalog) || !CanUsePalette(species, palette, catalog, perks))
         {
             return false;
         }

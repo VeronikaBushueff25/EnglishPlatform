@@ -29,7 +29,7 @@ public enum LearningGoal
 public enum SubscriptionPlan
 {
     Free,
-    Premium,
+    Plus,
 }
 
 /// <summary>Профиль и настройки обучения. Ключ совпадает с идентификатором пользователя из Identity.</summary>
@@ -55,7 +55,6 @@ public sealed class UserProfile : Entity<Guid>
         DailyNewWords = 10;
         DailyReviews = 100;
         TimeZone = DefaultTimeZone;
-        Plan = SubscriptionPlan.Free;
         CreatedAt = now;
         UpdatedAt = now;
     }
@@ -80,8 +79,26 @@ public sealed class UserProfile : Entity<Guid>
     /// <summary>Часовой пояс IANA: по нему считается, когда начинается новый учебный день.</summary>
     public string TimeZone { get; private set; }
 
-    /// <summary>Тариф. В MVP всегда Free, поле заложено под будущую подписку.</summary>
-    public SubscriptionPlan Plan { get; private set; }
+    /// <summary>До какого момента действует Plus (null — не было или отменён). Продлевается от большего из «сейчас» и этой даты.</summary>
+    public DateTimeOffset? PlusUntil { get; private set; }
+
+    public bool HasPlus(DateTimeOffset now) => PlusUntil > now;
+
+    public SubscriptionPlan PlanAt(DateTimeOffset now) => HasPlus(now) ? SubscriptionPlan.Plus : SubscriptionPlan.Free;
+
+    /// <summary>Продлить Plus на <paramref name="months"/> месяцев (или на <paramref name="days"/> дней — для пробного периода).</summary>
+    public void ExtendPlus(int months, int days, DateTimeOffset now)
+    {
+        DateTimeOffset from = PlusUntil > now ? PlusUntil.Value : now;
+        PlusUntil = from.AddMonths(months).AddDays(days);
+        UpdatedAt = now;
+    }
+
+    public void CancelPlus(DateTimeOffset now)
+    {
+        PlusUntil = null;
+        UpdatedAt = now;
+    }
 
     public DateTimeOffset CreatedAt { get; private set; }
 

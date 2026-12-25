@@ -24,7 +24,7 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { Api } from '../../core/api/api';
-import { answerTask, finishSession, getLearningToday, getNextTask, getWeakSpots, muteSessionAudio, startSession } from '../../core/api/functions';
+import { answerTask, finishSession, getLearningToday, getNextTask, getWeakSpots, knowSessionWord, muteSessionAudio, startSession } from '../../core/api/functions';
 import { toast } from '@spartan-ng/brain/sonner';
 import { AnswerRequest } from '../../core/api/models/answer-request';
 import { AnswerResultDto } from '../../core/api/models/answer-result-dto';
@@ -231,6 +231,36 @@ export class Learn {
       }
     } catch (e) {
       this.error.set(problemMessage(e, 'Не удалось переключить задание.'));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** «Уже знаю»: новое слово не учим (оно отмечается выученным), вместо него — другое новое слово. */
+  protected async knowWord(): Promise<void> {
+    const id = this.sessionId();
+    const t = this.task();
+    if (!id || !t || this.phase() !== 'task' || this.busy()) {
+      return;
+    }
+    const word = t.word?.text ?? '';
+    this.busy.set(true);
+    try {
+      const step = await this.api.invoke(knowSessionWord, { id, body: { taskId: t.taskId } });
+      this.progress.set(step.progress);
+      this.stats.set(step.stats);
+      const replaced = !step.finished && step.task?.kind === 'Introduce' && !step.task.isWarmUp && step.task.word?.text !== word;
+      toast.success(`«${word}» — уже знаете`, {
+        description: replaced ? 'Вместо него — другое новое слово. Изредка проверим, не забылось ли.' : 'Слово не будем учить, изредка проверим, не забылось ли.',
+      });
+      if (step.finished || !step.task) {
+        this.task.set(null);
+        this.phase.set('finished');
+      } else {
+        this.showTask(step.task);
+      }
+    } catch (e) {
+      this.error.set(problemMessage(e, 'Не удалось пропустить слово.'));
     } finally {
       this.busy.set(false);
     }

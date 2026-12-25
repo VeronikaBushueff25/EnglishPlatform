@@ -10,6 +10,8 @@ import {
   signal,
 } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePartyPopper } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
@@ -23,6 +25,7 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { Api } from '../../core/api/api';
+import { PlusStatus } from '../../shared/plus-status';
 import { getMe, updateMe, updateSettings } from '../../core/api/functions';
 import { InterfaceLanguage } from '../../core/api/models/interface-language';
 import { LearningGoal } from '../../core/api/models/learning-goal';
@@ -39,7 +42,7 @@ import { GOAL_LABELS, LANGUAGE_LABELS, PLAN_LABELS, allTimeZones, browserTimeZon
 import { InstallAppCard } from '../../shared/install-app';
 @Component({
   selector: 'app-profile',
-  imports: [SupportInvite, InstallAppCard, AccountSecurity,
+  imports: [SupportInvite, InstallAppCard, AccountSecurity, RouterLink, DatePipe,
     Appearance,
     ReactiveFormsModule,
     NgIcon,
@@ -60,6 +63,8 @@ import { InstallAppCard } from '../../shared/install-app';
 })
 export class Profile {
   private readonly api = inject(Api);
+  /** Значок Plus в профиле — только когда Plus открыт (или уже есть). */
+  protected readonly plusShown = inject(PlusStatus).visible;
   private readonly fb = inject(NonNullableFormBuilder);
 
   /** ?welcome=1 после регистрации: показываем подсказку заполнить профиль. */

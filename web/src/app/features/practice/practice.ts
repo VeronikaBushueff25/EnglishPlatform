@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideBookOpenText, lucideClipboardPaste, lucideEar, lucideLayoutGrid, lucidePencilLine, lucidePlay, lucideSearchCheck, lucideShuffle, lucideZap } from '@ng-icons/lucide';
+import { lucideBookOpenText, lucideClapperboard, lucideClipboardPaste, lucideEar, lucideLayoutGrid, lucidePencilLine, lucidePlay, lucideSearchCheck, lucideShuffle, lucideZap } from '@ng-icons/lucide';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 
 interface Activity {
@@ -20,7 +20,7 @@ interface Activity {
 @Component({
   selector: 'app-practice',
   imports: [NgTemplateOutlet, RouterLink, NgIcon, HlmCardImports],
-  providers: [provideIcons({ lucideBookOpenText, lucideClipboardPaste, lucideEar, lucideLayoutGrid, lucidePencilLine, lucidePlay, lucideSearchCheck, lucideShuffle, lucideZap })],
+  providers: [provideIcons({ lucideBookOpenText, lucideClapperboard, lucideClipboardPaste, lucideEar, lucideLayoutGrid, lucidePencilLine, lucidePlay, lucideSearchCheck, lucideShuffle, lucideZap })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex flex-col gap-4">
@@ -65,6 +65,7 @@ export class Practice {
   protected readonly reading: Activity[] = [
     { link: '/reading', icon: 'lucideBookOpenText', title: 'Тексты по уровням', text: 'Нажмите на слово — перевод, произношение и «в мои слова».', tone: 'bg-sky-500/15 text-sky-600 dark:text-sky-400' },
     { link: '/reading/own', icon: 'lucideClipboardPaste', title: 'Свой текст', text: 'Вставьте статью, письмо или субтитры — и читайте так же.', tone: 'bg-violet-500/15 text-violet-600 dark:text-violet-400' },
+    { link: '/practice/subtitles', icon: 'lucideClapperboard', title: 'Субтитры', text: 'Загрузите серию — узнайте, сколько слов понимаете и какие выучить до 95%.', tone: 'bg-rose-500/15 text-rose-600 dark:text-rose-400' },
   ];
 
   protected readonly games: Activity[] = [

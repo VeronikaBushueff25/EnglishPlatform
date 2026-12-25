@@ -13,6 +13,7 @@ import { I18n } from './core/i18n/i18n';
 import { PetCompanion } from './features/pet/pet-companion';
 import { PetEvent } from './features/pet/pet-event';
 import { EmailBanner } from './shared/email-banner';
+import { PlusStatus } from './shared/plus-status';
 import { SupportStatus } from './shared/support-status';
 import { AccentSetting } from './shared/accent';
 import { SocialBadge } from './shared/social-badge';
@@ -31,6 +32,7 @@ export class App {
   private readonly api = inject(Api);
   private readonly i18n = inject(I18n);
   private readonly support = inject(SupportStatus);
+  protected readonly plus = inject(PlusStatus);
   private readonly accent = inject(AccentSetting);
   private readonly router = inject(Router);
   /** Админке нужна ширина: таблицы, конструктор питомцев. Остальные страницы — узкой колонкой для чтения. */
@@ -56,6 +58,7 @@ export class App {
         this.api.invoke(getMe).then(
           (me) => {
             this.support.set(!!me.supporter);
+            this.plus.setFrom(me);
             this.accent.accent.set(me.settings.accent === 'American' ? 'American' : 'British');
             void this.i18n.use(me.settings.interfaceLanguage);
           },

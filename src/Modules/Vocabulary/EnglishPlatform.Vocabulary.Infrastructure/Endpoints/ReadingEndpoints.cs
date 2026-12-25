@@ -1,7 +1,9 @@
 using EnglishPlatform.BuildingBlocks.Infrastructure.Http;
 using EnglishPlatform.BuildingBlocks.Paging;
 using EnglishPlatform.BuildingBlocks.Security;
+using EnglishPlatform.Vocabulary.Application.Plus;
 using EnglishPlatform.Vocabulary.Application.Reading;
+using EnglishPlatform.Vocabulary.Application.Subtitles;
 using EnglishPlatform.Vocabulary.Domain;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -32,6 +34,47 @@ internal static class ReadingEndpoints
             .Produces<ReadingTextReadDto>()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        RouteGroupBuilder own = api.MapGroup("/reading/my-texts").WithTags("Reading").RequireAuthorization();
+
+        own.MapGet("/", async (ReadingService service, CancellationToken ct) => TypedResults.Ok(await service.ListOwnAsync(ct)))
+            .WithName("ListOwnTexts")
+            .WithSummary("Свои тексты пользователя (видны только ему)");
+
+        own.MapPost("/", async (SaveOwnTextRequest request, ReadingService service, CancellationToken ct) =>
+                (await service.CreateOwnAsync(request, ct)).ToHttpResult())
+            .WithValidation<SaveOwnTextRequest>()
+            .WithName("CreateOwnText")
+            .WithSummary("Сохранить свой текст (без Plus — несколько в месяц; уровень оценивается сам)")
+            .Produces<ReadingTextDto>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
+        own.MapPut("/{id:guid}", async (Guid id, SaveOwnTextRequest request, ReadingService service, CancellationToken ct) =>
+                (await service.UpdateOwnAsync(id, request, ct)).ToHttpResult())
+            .WithValidation<SaveOwnTextRequest>()
+            .WithName("UpdateOwnText")
+            .Produces<ReadingTextDto>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        own.MapDelete("/{id:guid}", async (Guid id, ReadingService service, CancellationToken ct) =>
+                (await service.DeleteOwnAsync(id, ct)).ToHttpResult())
+            .WithName("DeleteOwnText")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        reading.MapPost("/gloss", async (GlossRequest request, PhraseGloss service, CancellationToken ct) =>
+                (await service.GlossAsync(request, ct)).ToHttpResult())
+            .WithValidation<GlossRequest>()
+            .WithName("GlossPhrase")
+            .WithSummary("Plus: перевод выделенных слов, предложения или абзаца по словам из общей базы")
+            .Produces<GlossDto>()
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
+        api.MapGet("/plus/limits", async (PlusQuota quota, CancellationToken ct) => TypedResults.Ok(await quota.LimitsAsync(ct)))
+            .WithTags("Plus")
+            .RequireAuthorization()
+            .WithName("GetPlusLimits")
+            .WithSummary("Бесплатные лимиты текущего пользователя в этом месяце (с Plus — без ограничений)");
+
         api.MapGet("/my-words/texts", async (ReadingService service, CancellationToken ct) => TypedResults.Ok(await service.MyWordTextsAsync(ct)))
             .WithTags("My words")
             .RequireAuthorization()
@@ -44,6 +87,23 @@ internal static class ReadingEndpoints
             .RequireAuthorization()
             .WithName("GetPracticeWords")
             .WithSummary("Случайные слова личного словаря для игр (расписание повторений не меняется)");
+
+        RouteGroupBuilder subtitles = api.MapGroup("/practice/subtitles").WithTags("Practice").RequireAuthorization();
+
+        subtitles.MapPost("/analyze", async (AnalyzeSubtitlesRequest request, SubtitleService service, CancellationToken ct) =>
+                (await service.AnalyzeAsync(request, ct)).ToHttpResult())
+            .WithValidation<AnalyzeSubtitlesRequest>()
+            .WithName("AnalyzeSubtitles")
+            .WithSummary("Разобрать субтитры: доля знакомых слов и какие слова выучить, чтобы понимать 90–95%")
+            .Produces<SubtitleAnalysisDto>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
+        subtitles.MapPost("/words", async (AddSubtitleWordsRequest request, SubtitleService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.AddAsync(request, ct)))
+            .WithValidation<AddSubtitleWordsRequest>()
+            .WithName("AddSubtitleWords")
+            .WithSummary("Добавить слова из субтитров в личный словарь (до 20 за раз; реплика — в заметке)");
 
         RouteGroupBuilder admin = api.MapGroup("/admin/reading-texts").WithTags("Admin: reading").RequireAuthorization(AppPolicies.Admin);
 

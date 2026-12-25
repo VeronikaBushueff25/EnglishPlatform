@@ -22,7 +22,15 @@
           @if (profile.supporter) {
             <span hlmBadge class="bg-rose-100 text-rose-700 dark:bg-rose-400/15 dark:text-rose-200">♥ Поддерживает Owlish</span>
           }
-          <span hlmBadge variant="secondary">{{ planLabels[profile.plan] }}</span>
+          @if (!plusShown()) {
+            <!-- Plus пока скрыт -->
+          } @else if (profile.plan === 'Plus') {
+            <a routerLink="/plus" hlmBadge class="bg-violet-100 text-violet-800 dark:bg-violet-400/15 dark:text-violet-200">
+              ✦ Plus до {{ profile.plusUntil | date: 'dd.MM.yyyy' }}
+            </a>
+          } @else {
+            <a routerLink="/plus" hlmBadge variant="secondary">{{ planLabels[profile.plan] }} · что в Plus?</a>
+          }
         </div>
       </div>
       <div hlmCardContent>

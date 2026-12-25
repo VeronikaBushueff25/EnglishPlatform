@@ -19,7 +19,7 @@ export const LANGUAGE_LABELS: Record<InterfaceLanguage, string> = {
 
 export const PLAN_LABELS: Record<SubscriptionPlan, string> = {
   Free: 'Бесплатный',
-  Premium: 'Премиум',
+  Plus: 'Plus',
 };
 
 /** Все часовые пояса IANA, известные браузеру; сервер принимает те же идентификаторы. */

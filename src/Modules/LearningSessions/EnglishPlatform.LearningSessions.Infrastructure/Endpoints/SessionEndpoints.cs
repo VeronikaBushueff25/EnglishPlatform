@@ -48,6 +48,15 @@ internal static class SessionEndpoints
             .Produces<NextStepDto>()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        sessions.MapPost("/{id:guid}/known", async (Guid id, KnownWordRequest request, SessionService service, CancellationToken ct) =>
+                (await service.KnowWordAsync(id, request, ct)).ToHttpResult())
+            .WithValidation<KnownWordRequest>()
+            .WithName("KnowSessionWord")
+            .WithSummary("Уже знаю: новое слово отмечается выученным, вместо него — другое новое слово")
+            .Produces<NextStepDto>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         sessions.MapPost("/{id:guid}/finish", async (Guid id, SessionService service, CancellationToken ct) =>
                 (await service.FinishAsync(id, ct)).ToHttpResult())
             .WithName("FinishSession")

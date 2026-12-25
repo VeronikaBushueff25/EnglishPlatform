@@ -18,6 +18,8 @@ public interface IVocabularyDb
 
     DbSet<ReadingTextRead> ReadingTextReads { get; }
 
+    DbSet<PlusUsage> PlusUsages { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }
 

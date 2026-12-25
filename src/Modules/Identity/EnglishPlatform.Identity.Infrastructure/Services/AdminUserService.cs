@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EnglishPlatform.Identity.Infrastructure.Services;
 
-internal sealed class AdminUserService(IdentityDb db, UserManager<AppUser> userManager, ISupporters supporters, TimeProvider timeProvider) : IAdminUserService
+internal sealed class AdminUserService(IdentityDb db, UserManager<AppUser> userManager, ISupporters supporters, IPlusAccess plus, TimeProvider timeProvider) : IAdminUserService
 {
     public async Task<PagedResult<AdminUserDto>> ListAsync(string? search, string? filter, PageRequest page, CancellationToken cancellationToken)
     {
@@ -27,6 +27,11 @@ internal sealed class AdminUserService(IdentityDb db, UserManager<AppUser> userM
         else if (filter == "supporters")
         {
             List<Guid> ids = (await supporters.AllAsync(cancellationToken)).ToList();
+            users = users.Where(u => ids.Contains(u.Id));
+        }
+        else if (filter == "plus")
+        {
+            List<Guid> ids = (await plus.AllActiveAsync(cancellationToken)).ToList();
             users = users.Where(u => ids.Contains(u.Id));
         }
 
@@ -51,9 +56,13 @@ internal sealed class AdminUserService(IdentityDb db, UserManager<AppUser> userM
             })
             .ToListAsync(cancellationToken);
 
-        IReadOnlySet<Guid> supporting = await supporters.WhichAsync(rows.Select(r => r.Id).ToList(), cancellationToken);
+        List<Guid> rowIds = rows.Select(r => r.Id).ToList();
+        IReadOnlySet<Guid> supporting = await supporters.WhichAsync(rowIds, cancellationToken);
+        IReadOnlyDictionary<Guid, DateTimeOffset> plusUntil = await plus.ActiveAsync(rowIds, cancellationToken);
         AdminUserDto[] items = rows
-            .Select(r => new AdminUserDto(r.Id, r.Email!, r.Roles, r.CreatedAt, r.LockoutEnd > now, r.BlockedAt != null, supporting.Contains(r.Id), r.EmailConfirmed))
+            .Select(r => new AdminUserDto(
+                r.Id, r.Email!, r.Roles, r.CreatedAt, r.LockoutEnd > now, r.BlockedAt != null, supporting.Contains(r.Id), r.EmailConfirmed,
+                plusUntil.TryGetValue(r.Id, out DateTimeOffset until) ? until : null))
             .ToArray();
 
         return new PagedResult<AdminUserDto>(items, page.SafePage, page.SafePageSize, total);

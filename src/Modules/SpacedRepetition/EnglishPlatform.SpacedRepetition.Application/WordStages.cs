@@ -100,3 +100,10 @@ public sealed class WordStages(ISpacedRepetitionDb db, IUserWordsReader words, T
     /// <summary>Уже накопленная стабильность, если карточка выучена: не сбрасываем то, что человек знал лучше.</summary>
     private static double Known(ReviewCard card) => card.State == CardState.Review ? card.Stability : 0;
 }
+
+/// <summary>«Уже знаю»: то же, что ручная смена этапа на «использую».</summary>
+public sealed class KnownWords(WordStages stages, double activeStabilityDays) : EnglishPlatform.SpacedRepetition.Contracts.IKnownWords
+{
+    public Task MarkKnownAsync(Guid userId, Guid userWordId, CancellationToken cancellationToken) =>
+        stages.SetAsync(userId, new SetWordStageRequest([userWordId], "Active"), activeStabilityDays, cancellationToken);
+}

@@ -208,11 +208,17 @@
                     </div>
                   }
                 </div>
-                <div hlmCardFooter>
-                  <button hlmBtn type="button" class="h-12 w-full text-base" [disabled]="busy()" (click)="continueIntro()">
+                <div hlmCardFooter class="flex flex-col gap-2 sm:flex-row">
+                  <button hlmBtn type="button" class="h-12 w-full text-base sm:flex-1" [disabled]="busy()" (click)="continueIntro()">
                     {{ t.isWarmUp ? 'Помню, дальше' : 'Запомнил, проверить' }}
                     <ng-icon name="lucideArrowRight" />
                   </button>
+                  @if (!t.isWarmUp) {
+                    <button hlmBtn variant="outline" type="button" class="h-12 w-full text-base sm:w-auto" [disabled]="busy()" (click)="knowWord()"
+                            title="Не учить это слово — вместо него будет другое новое">
+                      <ng-icon name="lucideCircleCheck" /> Уже знаю
+                    </button>
+                  }
                 </div>
               </section>
             }

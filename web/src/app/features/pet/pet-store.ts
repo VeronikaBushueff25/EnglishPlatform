@@ -18,7 +18,7 @@ import { PetDto } from '../../core/api/models/pet-dto';
 import { PetProgressDto } from '../../core/api/models/pet-progress-dto';
 import { PetQuestDto } from '../../core/api/models/pet-quest-dto';
 import { UpdatePetRequest } from '../../core/api/models/update-pet-request';
-import { ACCESSORIES, PALETTES, PALETTE_CHOICES, PetAccessory, PetMood, PetPalette, PetSpecies, PetStage, catalogVersion, toSpecies } from './pet-art';
+import { ACCESSORIES, PALETTES, PALETTE_CHOICES, PLUS_PALETTES, PetAccessory, PetMood, PetPalette, PetSpecies, PetStage, catalogVersion, toSpecies } from './pet-art';
 
 const ROAM_KEY = 'owlish-pet-roam';
 
@@ -315,6 +315,8 @@ export function applyCatalog(catalog: PetCatalogDto): void {
     for (const p of group.palettes) {
       PALETTES[species][p.key] = { ...(PALETTES[species][p.key] ?? {}), ...p.colors, label: p.label } as PetPalette;
       if (p.enabled !== false) choices.push(p.key);
+      if (p.plus) PLUS_PALETTES.add(`${species}:${p.key}`);
+      else PLUS_PALETTES.delete(`${species}:${p.key}`);
     }
     if (choices.length > 0) PALETTE_CHOICES[species] = choices;
   }

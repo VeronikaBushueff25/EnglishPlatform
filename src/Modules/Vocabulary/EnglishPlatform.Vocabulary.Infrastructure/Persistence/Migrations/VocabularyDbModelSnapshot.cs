@@ -19,7 +19,7 @@ namespace EnglishPlatform.Vocabulary.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("vocabulary")
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -186,6 +186,35 @@ namespace EnglishPlatform.Vocabulary.Infrastructure.Persistence.Migrations
                     b.ToTable("lexemes", "vocabulary");
                 });
 
+            modelBuilder.Entity("EnglishPlatform.Vocabulary.Domain.PlusUsage", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Feature")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("feature");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("key");
+
+                    b.Property<DateTimeOffset>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.HasKey("UserId", "Feature", "Key")
+                        .HasName("pk_plus_usages");
+
+                    b.HasIndex("UserId", "UsedAt")
+                        .HasDatabaseName("ix_plus_usages_user_id_used_at");
+
+                    b.ToTable("plus_usages", "vocabulary");
+                });
+
             modelBuilder.Entity("EnglishPlatform.Vocabulary.Domain.ReadingText", b =>
                 {
                     b.Property<Guid>("Id")
@@ -197,6 +226,10 @@ namespace EnglishPlatform.Vocabulary.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("body");
 
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
                     b.Property<bool>("IsPublished")
                         .HasColumnType("boolean")
                         .HasColumnName("is_published");
@@ -206,6 +239,10 @@ namespace EnglishPlatform.Vocabulary.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2)
                         .HasColumnType("character varying(2)")
                         .HasColumnName("level");
+
+                    b.Property<Guid?>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -231,6 +268,9 @@ namespace EnglishPlatform.Vocabulary.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("IsPublished", "Level")
                         .HasDatabaseName("ix_reading_texts_is_published_level");
+
+                    b.HasIndex("OwnerId", "CreatedAt")
+                        .HasDatabaseName("ix_reading_texts_owner_id_created_at");
 
                     b.ToTable("reading_texts", "vocabulary");
                 });

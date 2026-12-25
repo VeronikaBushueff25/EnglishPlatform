@@ -8,4 +8,5 @@ export interface PetPaletteDef {
   enabled?: boolean;
   key: string;
   label: string;
+  plus?: boolean;
 }

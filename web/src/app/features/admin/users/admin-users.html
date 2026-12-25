@@ -43,6 +43,9 @@
               @if (isSelf(user)) {
                 <span hlmBadge variant="secondary">это вы</span>
               }
+              @if (user.plusUntil) {
+                <span hlmBadge class="bg-violet-100 text-violet-800 dark:bg-violet-400/15 dark:text-violet-200">✦ Plus до {{ user.plusUntil | date: 'dd.MM.yyyy' }}</span>
+              }
               @if (user.isSupporter) {
                 <span hlmBadge class="bg-rose-100 text-rose-700 dark:bg-rose-400/15 dark:text-rose-200">♥ поддержал(а)</span>
               }
@@ -58,6 +61,7 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+          <button hlmBtn variant="outline" size="sm" type="button" class="h-11 sm:h-9" [attr.aria-expanded]="plusOpen() === user.id" (click)="togglePlus(user)">✦ Plus</button>
           <label class="sr-only" [for]="'role-' + user.id">Роль {{ user.email }}</label>
           <hlm-native-select
             #roleSelect="hlmNativeSelect"
@@ -87,6 +91,9 @@
           }
           </div>
         </div>
+        @if (plusOpen() === user.id) {
+          <app-admin-user-plus [userId]="user.id" (changed)="plusChanged(user, $event)" />
+        }
       </li>
     } @empty {
       @if (users.isLoading()) {

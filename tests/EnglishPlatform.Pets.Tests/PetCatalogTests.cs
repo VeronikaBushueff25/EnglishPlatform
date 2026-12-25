@@ -42,8 +42,8 @@ public sealed class PetCatalogTests
 
         PetCatalog merged = PetCatalog.Merge(stored);
 
-        merged.Palettes[PetSpecies.Hamster].Select(p => p.Key).ShouldBe(["mint", "golden", "white", "gray", "chocolate"]);
-        merged.Palettes[PetSpecies.Cat].Count.ShouldBe(5);
+        merged.Palettes[PetSpecies.Hamster].Select(p => p.Key).ShouldBe(["mint", "golden", "white", "gray", "chocolate", "panda"]);
+        merged.Palettes[PetSpecies.Cat].Count.ShouldBe(6);
         merged.Accessories.Single(a => a.Key == "bow").Level.ShouldBe(9);
         merged.Accessories.ShouldNotContain(a => a.Key == "cape"); // рисунка нет
         merged.Accessories.Count.ShouldBe(PetCatalog.Default.Accessories.Count);

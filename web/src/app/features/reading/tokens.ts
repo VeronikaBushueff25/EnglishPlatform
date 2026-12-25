@@ -70,3 +70,26 @@ export function phrase(tokens: Token[], from: number, to: number): string {
     .map((t) => t.text)
     .join(' ');
 }
+
+/** Номера первого и последнего слова предложения, в котором стоит слово <paramref name="index"/> (границы — . ! ? …). */
+export function sentenceAround(tokens: Token[], index: number): { from: number; to: number } {
+  let from = 0;
+  let to = -1;
+  let start = 0;
+  let last = -1;
+  for (const t of tokens) {
+    if (t.word) {
+      last = t.index;
+      continue;
+    }
+    if (/[.!?…]/.test(t.text) && last >= start) {
+      if (index >= start && index <= last) return { from: start, to: last };
+      start = last + 1;
+    }
+  }
+  if (last >= start && index >= start) {
+    from = start;
+    to = last;
+  }
+  return to >= 0 ? { from, to } : { from: index, to: index };
+}

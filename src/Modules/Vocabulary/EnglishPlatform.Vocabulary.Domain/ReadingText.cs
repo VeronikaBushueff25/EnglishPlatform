@@ -31,12 +31,17 @@ public sealed class ReadingText : Entity<Guid>
 
     public bool IsPublished { get; private set; }
 
+    /// <summary>Чей это текст: null — библиотека (добавил администратор), иначе — свой текст пользователя, виден только ему.</summary>
+    public Guid? OwnerId { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
     public DateTimeOffset UpdatedAt { get; private set; }
 
-    public static ReadingText Create(ReadingTextData data, DateTimeOffset now)
+    public static ReadingText Create(ReadingTextData data, DateTimeOffset now, Guid? ownerId = null)
     {
-        var text = new ReadingText { Id = Guid.CreateVersion7() };
-        text.Update(data, now);
+        var text = new ReadingText { Id = Guid.CreateVersion7(), OwnerId = ownerId, CreatedAt = now };
+        text.Update(ownerId is null ? data : data with { IsPublished = false }, now);
         return text;
     }
 

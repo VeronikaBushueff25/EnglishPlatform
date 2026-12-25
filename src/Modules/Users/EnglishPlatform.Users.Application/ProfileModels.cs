@@ -4,6 +4,7 @@ using EnglishPlatform.Users.Domain;
 
 namespace EnglishPlatform.Users.Application;
 
+/// <summary><c>Plan</c> — Plus, пока он действует; <c>PlusUntil</c> — до какого момента (null — Plus нет).</summary>
 public sealed record MeResponse(
     Guid Id,
     string Email,
@@ -12,7 +13,8 @@ public sealed record MeResponse(
     string TimeZone,
     SubscriptionPlan Plan,
     LearningSettingsDto Settings,
-    bool Supporter = false);
+    bool Supporter = false,
+    DateTimeOffset? PlusUntil = null);
 
 /// <summary>
 /// «Поддержать проект»: ссылки на сервисы донатов и необязательная цель сбора. Задаются в настройках сервера

@@ -40,6 +40,9 @@ public sealed class VocabularyModule : IModule
         services.AddSingleton<EnglishPlatform.Vocabulary.Application.Speech.SpeechService>();
         services.AddScoped<EnglishPlatform.Vocabulary.Application.Export.WordExport>();
         services.AddScoped<EnglishPlatform.Vocabulary.Application.Reading.ReadingService>();
+        services.AddScoped<EnglishPlatform.Vocabulary.Application.Subtitles.SubtitleService>();
+        services.AddScoped<EnglishPlatform.Vocabulary.Application.Plus.PlusQuota>();
+        services.AddScoped<EnglishPlatform.Vocabulary.Application.Reading.PhraseGloss>();
 
         // Внешний словарь (Викисловарь через kaikki.org), уровни CEFR, пополнение базы.
         var dictionary = new DictionaryOptions();

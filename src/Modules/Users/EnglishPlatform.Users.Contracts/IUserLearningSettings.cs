@@ -11,6 +11,9 @@ public sealed record UserLearningSettings(Guid UserId, int DailyNewWords, int Da
 
     /// <summary>Поддержал проект — питомцу открыто сердечко.</summary>
     public bool Supporter { get; init; }
+
+    /// <summary>Сейчас действует Plus — питомцу открыты окрасы и аксессуары Plus.</summary>
+    public bool Plus { get; init; }
 }
 
 public interface IUserLearningSettings

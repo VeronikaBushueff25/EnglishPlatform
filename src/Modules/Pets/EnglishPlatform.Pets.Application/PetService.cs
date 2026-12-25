@@ -106,6 +106,8 @@ public static class PetErrors
     public static readonly Error AlreadyAdopted = Error.Conflict("pet.already_adopted", "Питомец уже есть");
     public static readonly Error UnknownPalette = Error.Validation("pet.unknown_palette", "Такого окраса нет");
     public static readonly Error EmptyName = Error.Validation("pet.empty_name", "Придумайте имя");
+    public static readonly Error PlusPalette = Error.Forbidden("plus.required", "Этот окрас — для подписчиков Plus");
+
     public static readonly Error LockedAccessory = Error.Validation("pet.locked_accessory", "Этот аксессуар откроется на следующих уровнях");
     public static readonly Error NoTreats = Error.Conflict("pet.no_treats", "Угощения закончились — пройдите занятие, чтобы заработать ещё");
     public static readonly Error Full = Error.Conflict("pet.full", "Питомец сыт — покормите попозже");
@@ -126,6 +128,7 @@ public sealed class PetDays(IUserLearningSettings settings, IInviteRewards invit
         UserLearningSettings s = await settings.GetAsync(userId, cancellationToken);
         TimeZoneInfo zone = TimeZoneInfo.TryFindSystemTimeZoneById(s.TimeZone, out TimeZoneInfo? found) ? found : TimeZoneInfo.Utc;
         PetPerks perks = (s.Supporter ? PetPerks.Supporter : PetPerks.None)
+            | (s.Plus ? PetPerks.Plus : PetPerks.None)
             | (await invites.HasRewardAsync(userId, cancellationToken) ? PetPerks.Friend : PetPerks.None);
         return (DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime), perks);
     }
@@ -177,6 +180,11 @@ public sealed class PetService(IPetsDb db, ICurrentUser currentUser, IEventBus e
 
         DateTimeOffset now = days.Now;
         (DateOnly today, PetPerks supporter) = await days.UserDayAsync(userId, now, cancellationToken);
+        if (!Pet.CanUsePalette(request.Species, request.Palette, catalog, supporter))
+        {
+            return PetErrors.PlusPalette;
+        }
+
         Pet pet = Pet.Adopt(userId, request.Species, request.Palette, request.Name, now);
         pet.EnsureQuests(today);
         db.Pets.Add(pet);
@@ -199,13 +207,13 @@ public sealed class PetService(IPetsDb db, ICurrentUser currentUser, IEventBus e
         }
 
         PetCatalog catalog = await catalogs.GetAsync(cancellationToken);
-        if (!pet.Restyle(request.Palette, catalog))
-        {
-            return PetErrors.UnknownPalette;
-        }
-
         DateTimeOffset now = days.Now;
         (DateOnly today, PetPerks supporter) = await days.UserDayAsync(pet.Id, now, cancellationToken);
+        if (!pet.Restyle(request.Palette, catalog, supporter))
+        {
+            return Pet.CanUsePalette(pet.Species, request.Palette, catalog, supporter) ? PetErrors.UnknownPalette : PetErrors.PlusPalette;
+        }
+
         if (!pet.Wear(string.IsNullOrWhiteSpace(request.Accessory) ? null : request.Accessory, supporter, catalog, now))
         {
             return PetErrors.LockedAccessory;
@@ -225,9 +233,10 @@ public sealed class PetService(IPetsDb db, ICurrentUser currentUser, IEventBus e
         }
 
         PetCatalog catalog = await catalogs.GetAsync(cancellationToken);
-        if (!pet.ChangeSpecies(request.Species, request.Palette, catalog))
+        (_, PetPerks perks) = await days.UserDayAsync(pet.Id, days.Now, cancellationToken);
+        if (!pet.ChangeSpecies(request.Species, request.Palette, catalog, perks))
         {
-            return PetErrors.UnknownPalette;
+            return Pet.CanUsePalette(request.Species, request.Palette, catalog, perks) ? PetErrors.UnknownPalette : PetErrors.PlusPalette;
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -334,9 +343,10 @@ public sealed class PetService(IPetsDb db, ICurrentUser currentUser, IEventBus e
         int level = pet.Level;
         return new PetDto(
             pet.Species.ToString(),
-            pet.Palette,
+            pet.PaletteFor(supporter, catalog),
             pet.Name,
-            pet.Accessory,
+            // Вещь Plus после окончания подписки не видна, но остаётся «надетой» — продлил Plus, и она снова на питомце.
+            pet.Accessory is { } worn && Pet.PlusAccessories.Contains(worn) && !supporter.HasFlag(PetPerks.Plus) ? null : pet.Accessory,
             pet.MoodAt(now).ToString(),
             pet.Stage.ToString(),
             (int)Math.Round(pet.SatietyAt(now)),

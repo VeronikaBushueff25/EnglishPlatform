@@ -12,6 +12,12 @@ public interface IUsersDb
 {
     DbSet<UserProfile> Profiles { get; }
 
+    DbSet<PlusGrant> Grants { get; }
+
+    DbSet<PlusPromoCode> PromoCodes { get; }
+
+    DbSet<PlusPromoRedemption> PromoRedemptions { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }
 
@@ -74,9 +80,10 @@ public sealed class ProfileService(IUsersDb db, ICurrentUser currentUser, TimePr
         currentUser.Roles,
         profile.DisplayName,
         profile.TimeZone,
-        profile.Plan,
+        profile.PlanAt(timeProvider.GetUtcNow()),
         new LearningSettingsDto(profile.InterfaceLanguage, profile.Goals, profile.DailyNewWords, profile.DailyReviews, profile.AutoAddWords, profile.Accent),
-        profile.IsSupporter);
+        profile.IsSupporter,
+        profile.HasPlus(timeProvider.GetUtcNow()) ? profile.PlusUntil : null);
 }
 
 /// <summary>Создаёт профиль с настройками по умолчанию сразу после регистрации.</summary>
@@ -107,7 +114,7 @@ public sealed class SupportersQuery(IUsersDb db) : ISupporters
         await db.Profiles.AsNoTracking().Where(p => p.SupporterSince != null).Select(p => p.Id).ToListAsync(cancellationToken);
 }
 
-public sealed class UserLearningSettingsQuery(IUsersDb db) : IUserLearningSettings
+public sealed class UserLearningSettingsQuery(IUsersDb db, TimeProvider time) : IUserLearningSettings
 {
     public async Task<UserLearningSettings> GetAsync(Guid userId, CancellationToken cancellationToken)
     {
@@ -119,6 +126,7 @@ public sealed class UserLearningSettingsQuery(IUsersDb db) : IUserLearningSettin
                 Goals = profile.Goals.Select(g => g.ToString()).ToList(),
                 AutoAddWords = profile.AutoAddWords,
                 Supporter = profile.IsSupporter,
+                Plus = profile.HasPlus(time.GetUtcNow()),
             };
 
         UserProfile defaults = UserProfile.CreateDefault(userId, DateTimeOffset.UnixEpoch);

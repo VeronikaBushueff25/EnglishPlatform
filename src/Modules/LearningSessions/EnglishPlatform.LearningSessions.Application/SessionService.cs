@@ -47,6 +47,7 @@ public sealed class SessionOptions
 public sealed class SessionService(
     ILearningSessionsDb db,
     IReviewScheduler scheduler,
+    IKnownWords knownWords,
     IExerciseEngine exercises,
     IUserWordsReader words,
     IUserLearningSettings settings,
@@ -504,6 +505,74 @@ public sealed class SessionService(
         IReadOnlyList<string> wordLevels = vocabulary is null ? ["A2", "B1"] : GoalCategories.WordLevels(vocabulary);
         StarterWordsResult result = await starterWords.AddAsync(userId, wordLevels, GoalCategories.For(s.Goals), count, cancellationToken);
         return result.Added;
+    }
+
+    /// <summary>
+    /// «Уже знаю» на знакомстве с новым словом: слово отмечается выученным (вернётся только на редкую проверку),
+    /// а в занятие вместо него встаёт следующее новое слово — своё или, если включён автоподбор, из общей базы.
+    /// Дневная норма новых слов не тратится.
+    /// </summary>
+    public async Task<Result<NextStepDto>> KnowWordAsync(Guid sessionId, KnownWordRequest request, CancellationToken cancellationToken)
+    {
+        LearningSession? session = await FindAsync(sessionId, cancellationToken);
+        if (session is null)
+        {
+            return SessionErrors.NotFound;
+        }
+
+        if (session.IsFinished)
+        {
+            return SessionErrors.Finished;
+        }
+
+        if (session.CurrentTaskJson is null || session.CurrentTaskId != request.TaskId || session.Current is not { } item)
+        {
+            return SessionErrors.StaleTask;
+        }
+
+        if (item is not { IsNew: true, Introduced: false } || item.NeedsWarmUp)
+        {
+            return SessionErrors.NotNewWord;
+        }
+
+        Guid userId = session.UserId;
+        DateTimeOffset now = time.GetUtcNow();
+        await knownWords.MarkKnownAsync(userId, item.UserWordId, cancellationToken);
+
+        QueuedCard? replacement = session.Kind == SessionKinds.Daily ? await ReplacementAsync(session, cancellationToken) : null;
+        session.ReplaceKnown(
+            replacement is null ? null : new SessionItem(replacement.CardId, replacement.UserWordId, replacement.Mode.ToString(), IsNew: true, Introduced: false, Repeats: 0),
+            now);
+        await db.SaveChangesAsync(cancellationToken);
+        return await NextAsync(sessionId, cancellationToken);
+    }
+
+    /// <summary>Следующее новое слово, которого ещё нет в занятии.</summary>
+    private async Task<QueuedCard?> ReplacementAsync(LearningSession session, CancellationToken cancellationToken)
+    {
+        Guid userId = session.UserId;
+        DateTimeOffset now = time.GetUtcNow();
+        UserLearningSettings s = await settings.GetAsync(userId, cancellationToken);
+        DateTimeOffset dayStart = DayStart(now, s.TimeZone);
+        HashSet<Guid> inSession = session.Queue.Select(i => i.UserWordId).ToHashSet();
+        // Лимит с запасом: новые слова этого занятия ещё не отвечены и тоже попадут в выборку.
+        int limit = s.DailyNewWords + inSession.Count + 1;
+
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            DailyQueue queue = await scheduler.BuildQueueAsync(userId, limit, 0, dayStart, now, [], cancellationToken);
+            if (queue.NewCards.FirstOrDefault(c => !inSession.Contains(c.UserWordId)) is { } card)
+            {
+                return card;
+            }
+
+            if (attempt > 0 || !s.AutoAddWords || await AddWordsAsync(userId, s, 1, cancellationToken) == 0)
+            {
+                return null;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

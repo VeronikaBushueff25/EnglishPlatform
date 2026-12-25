@@ -60,6 +60,9 @@ public sealed record TaskView(
     bool IsWarmUp = false,
     bool IsProblem = false);
 
+/// <summary>«Уже знаю»: задание-знакомство, которое пропускаем.</summary>
+public sealed record KnownWordRequest([property: Required] Guid TaskId);
+
 public sealed record NextStepDto(bool Finished, TaskView? Task, SessionProgress Progress, SessionStats Stats);
 
 public sealed record AnswerRequest(
@@ -88,6 +91,8 @@ public static class SessionErrors
     public static readonly Error NotFound = Error.NotFound("sessions.not_found", "Занятие не найдено");
 
     public static readonly Error Finished = Error.Conflict("sessions.finished", "Занятие уже завершено");
+
+    public static readonly Error NotNewWord = Error.Conflict("sessions.not_new_word", "«Уже знаю» — только для нового слова");
 
     public static readonly Error StaleTask = Error.Conflict("sessions.stale_task", "Это задание уже неактуально, загрузите следующее");
 }

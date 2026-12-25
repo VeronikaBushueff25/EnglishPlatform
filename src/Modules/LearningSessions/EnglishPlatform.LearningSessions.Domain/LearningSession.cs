@@ -206,6 +206,22 @@ public sealed class LearningSession : Entity<Guid>
         ClearTask(now);
     }
 
+    /// <summary>
+    /// «Уже знаю» на знакомстве с новым словом: вместо него — <paramref name="replacement"/> (другое новое слово),
+    /// а если замены нет, слово просто пропускается. Ответом не считается.
+    /// </summary>
+    public void ReplaceKnown(SessionItem? replacement, DateTimeOffset now)
+    {
+        if (replacement is null)
+        {
+            Skip(now);
+            return;
+        }
+
+        ReplaceCurrent(replacement);
+        ClearTask(now);
+    }
+
     /// <summary>Карточку больше нельзя показать (слово удалили) — пропускаем.</summary>
     public void Skip(DateTimeOffset now)
     {

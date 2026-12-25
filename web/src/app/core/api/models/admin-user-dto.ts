@@ -9,5 +9,6 @@ export interface AdminUserDto {
   isBlocked?: boolean;
   isLockedOut: boolean;
   isSupporter?: boolean;
+  plusUntil?: (string | null);
   roles: Array<string>;
 }

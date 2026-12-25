@@ -6,7 +6,7 @@ namespace EnglishPlatform.Identity.Application;
 
 /// <summary>
 /// <c>IsLockedOut</c> — временная блокировка после неудачных входов; <c>IsBlocked</c> — заблокирован администратором;
-/// <c>IsSupporter</c> — отметил, что поддержал проект.
+/// <c>IsSupporter</c> — отметил, что поддержал проект; <c>PlusUntil</c> — до какого момента действует Plus (null — нет).
 /// </summary>
 public sealed record AdminUserDto(
     Guid Id,
@@ -16,7 +16,8 @@ public sealed record AdminUserDto(
     bool IsLockedOut,
     bool IsBlocked = false,
     bool IsSupporter = false,
-    bool EmailConfirmed = false);
+    bool EmailConfirmed = false,
+    DateTimeOffset? PlusUntil = null);
 
 public sealed record SetUserBlockedRequest(bool Blocked);
 
@@ -26,7 +27,7 @@ public sealed record SetUserRoleRequest(
 
 public interface IAdminUserService
 {
-    /// <param name="filter">null — все; supporters — поддержали проект; blocked — заблокированные.</param>
+    /// <param name="filter">null — все; supporters — поддержали проект; plus — с Plus; blocked — заблокированные.</param>
     Task<PagedResult<AdminUserDto>> ListAsync(string? search, string? filter, PageRequest page, CancellationToken cancellationToken);
 
     /// <summary>Блокирует (все сессии закрываются, войти нельзя) или разблокирует пользователя.</summary>

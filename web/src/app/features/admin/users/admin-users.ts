@@ -17,14 +17,16 @@ import { problemMessage } from '../../../core/http/problem';
 import { ConfirmDelete } from '../../../shared/confirm-delete';
 import { ErrorAlert } from '../../../shared/error-alert';
 import { AdminNav } from '../admin-nav';
+import { AdminUserPlus } from './admin-user-plus';
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
 
-export type UserFilter = '' | 'supporters' | 'blocked';
+export type UserFilter = '' | 'plus' | 'supporters' | 'blocked';
 
 export const USER_FILTERS: { value: UserFilter; label: string }[] = [
   { value: '', label: 'Все' },
+  { value: 'plus', label: '✦ Plus' },
   { value: 'supporters', label: '♥ Поддержали' },
   { value: 'blocked', label: 'Заблокированные' },
 ];
@@ -42,6 +44,7 @@ export const ROLE_LABELS: Record<string, string> = {
     NgIcon,
     ConfirmDelete,
     ErrorAlert,
+    AdminUserPlus,
     HlmBadgeImports,
     HlmButtonImports,
     HlmCardImports,
@@ -64,6 +67,8 @@ export class AdminUsers {
   protected readonly searchText = signal('');
   private readonly search = signal('');
   protected readonly page = signal(1);
+  /** У кого открыта панель Plus. */
+  protected readonly plusOpen = signal<string | null>(null);
   protected readonly filters = USER_FILTERS;
   protected readonly filter = signal<UserFilter>('');
 
@@ -118,6 +123,14 @@ export class AdminUsers {
     } finally {
       this.savingId.set(null);
     }
+  }
+
+  protected togglePlus(user: AdminUserDto): void {
+    this.plusOpen.update((id) => (id === user.id ? null : user.id));
+  }
+
+  protected plusChanged(user: AdminUserDto, until: string | null): void {
+    this.users.update((page) => (page ? { ...page, items: page.items.map((u) => (u.id === user.id ? { ...u, plusUntil: until } : u)) } : page));
   }
 
   protected primaryRole(user: AdminUserDto): string {

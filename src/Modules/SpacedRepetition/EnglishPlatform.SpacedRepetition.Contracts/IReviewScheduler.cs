@@ -69,3 +69,9 @@ public interface IReviewScheduler
     /// <summary>Применяет оценку к карточке и пишет журнал. Карточка вспоминания открывается, когда узнавание впервые выучено.</summary>
     Task<ReviewOutcome> ReviewAsync(Guid userId, Guid cardId, ReviewRating rating, DateTimeOffset at, int elapsedMs, CancellationToken cancellationToken);
 }
+
+/// <summary>«Уже знаю» в занятии: слово сразу считается выученным (этап «использую») и вернётся только на редкую проверку.</summary>
+public interface IKnownWords
+{
+    Task MarkKnownAsync(Guid userId, Guid userWordId, CancellationToken cancellationToken);
+}

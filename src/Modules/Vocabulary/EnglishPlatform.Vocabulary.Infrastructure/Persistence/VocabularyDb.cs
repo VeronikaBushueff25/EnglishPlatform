@@ -24,6 +24,8 @@ public sealed class VocabularyDb(DbContextOptions<VocabularyDb> options, IWordFr
 
     public DbSet<ReadingTextRead> ReadingTextReads => Set<ReadingTextRead>();
 
+    public DbSet<PlusUsage> PlusUsages => Set<PlusUsage>();
+
     /// <summary>Перед сохранением считаем частотность новых слов и слов, у которых поменялся текст.</summary>
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
@@ -56,6 +58,19 @@ internal sealed class ReadingTextConfiguration : IEntityTypeConfiguration<Readin
         text.Property(t => t.Topic).HasMaxLength(ReadingText.MaxTopicLength);
         text.Property(t => t.Level).HasConversion<string>().HasMaxLength(2);
         text.HasIndex(t => new { t.IsPublished, t.Level });
+        text.HasIndex(t => new { t.OwnerId, t.CreatedAt });
+    }
+}
+
+internal sealed class PlusUsageConfiguration : IEntityTypeConfiguration<PlusUsage>
+{
+    public void Configure(EntityTypeBuilder<PlusUsage> usage)
+    {
+        usage.ToTable("plus_usages");
+        usage.HasKey(u => new { u.UserId, u.Feature, u.Key });
+        usage.Property(u => u.Feature).HasConversion<string>().HasMaxLength(16);
+        usage.Property(u => u.Key).HasMaxLength(PlusUsage.MaxKeyLength);
+        usage.HasIndex(u => new { u.UserId, u.UsedAt });
     }
 }
 

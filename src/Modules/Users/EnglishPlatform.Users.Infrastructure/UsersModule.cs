@@ -22,6 +22,9 @@ public sealed class UsersModule : IModule
         services.AddModuleDbContext<UsersDb>(configuration, UsersDb.SchemaName);
         services.AddScoped<IUsersDb>(sp => sp.GetRequiredService<UsersDb>());
         services.AddScoped<ProfileService>();
+        services.AddScoped<PlusService>();
+        services.AddScoped<IPlusAccess, PlusAccessQuery>();
+        services.Configure<PlusOptions>(configuration.GetSection("Plus"));
         services.Configure<SupportOptions>(configuration.GetSection("Support"));
         services.AddScoped<IUserLearningSettings, UserLearningSettingsQuery>();
         services.AddScoped<ISupporters, SupportersQuery>();
@@ -31,5 +34,6 @@ public sealed class UsersModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder api)
     {
         MeEndpoints.Map(api);
+        PlusEndpoints.Map(api);
     }
 }

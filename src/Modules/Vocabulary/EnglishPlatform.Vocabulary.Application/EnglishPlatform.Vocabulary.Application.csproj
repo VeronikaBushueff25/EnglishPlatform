@@ -4,6 +4,7 @@
     <ProjectReference Include="../EnglishPlatform.Vocabulary.Domain/EnglishPlatform.Vocabulary.Domain.csproj" />
     <ProjectReference Include="../EnglishPlatform.Vocabulary.Contracts/EnglishPlatform.Vocabulary.Contracts.csproj" />
     <ProjectReference Include="../../SpacedRepetition/EnglishPlatform.SpacedRepetition.Contracts/EnglishPlatform.SpacedRepetition.Contracts.csproj" />
+    <ProjectReference Include="../../Users/EnglishPlatform.Users.Contracts/EnglishPlatform.Users.Contracts.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
   </ItemGroup>
 </Project>

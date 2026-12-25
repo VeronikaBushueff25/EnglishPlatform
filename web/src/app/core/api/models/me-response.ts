@@ -8,6 +8,7 @@ export interface MeResponse {
   email: string;
   id: string;
   plan: SubscriptionPlan;
+  plusUntil?: (string | null);
   roles: Array<string>;
   settings: LearningSettingsDto;
   supporter?: boolean;

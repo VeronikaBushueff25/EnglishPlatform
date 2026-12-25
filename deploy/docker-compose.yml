@@ -48,6 +48,13 @@ services:
       Support__GoalTitle: ${SUPPORT_GOAL_TITLE:-}
       Support__GoalAmount: ${SUPPORT_GOAL_AMOUNT:-}
       Support__GoalRaised: ${SUPPORT_GOAL_RAISED:-}
+      # Owlish Plus: куда платить, цены (₽) и куда написать после оплаты. Пусто — кнопки «Оплатить» нет, только промокоды.
+      # PLUS_ENABLED=true — показать Plus пользователям и включить бесплатные лимиты; по умолчанию Plus скрыт.
+      Plus__Enabled: ${PLUS_ENABLED:-false}
+      Plus__PayUrl: ${PLUS_PAY_URL:-}
+      Plus__PriceMonth: ${PLUS_PRICE_MONTH:-}
+      Plus__PriceYear: ${PLUS_PRICE_YEAR:-}
+      Plus__Contact: ${PLUS_CONTACT:-}
       # Слова по темам (Викисловарь, Datamuse): правила Wikimedia просят назвать приложение и контакт в User-Agent.
       Dictionary__TopicsUserAgent: ${TOPICS_USER_AGENT:-Owlish/1.0 (vocabulary topics)}
     volumes:

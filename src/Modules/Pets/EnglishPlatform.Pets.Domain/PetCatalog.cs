@@ -6,7 +6,7 @@ namespace EnglishPlatform.Pets.Domain;
 /// Окрас: название и цвета частей рисунка (fur — шерсть, shade — тень шерсти, belly — живот и мордочка, stripe — полоски
 /// и пятна, inner — уши внутри и лапки, nose — нос, eye — радужка, pupil — зрачок, line — контур).
 /// </summary>
-public sealed record PetPaletteDef(string Key, string Label, IReadOnlyDictionary<string, string> Colors, bool Enabled = true);
+public sealed record PetPaletteDef(string Key, string Label, IReadOnlyDictionary<string, string> Colors, bool Enabled = true, bool Plus = false);
 
 /// <summary>Аксессуар: с какого уровня открывается. Рисунок — на клиенте, поэтому набор ключей фиксирован.</summary>
 public sealed record PetAccessoryDef(string Key, string Label, int Level, bool Enabled = true);
@@ -44,12 +44,14 @@ public sealed partial record PetCatalog(
                 new("black", "Чёрный", C("#3D3B4A", "#2C2A37", "#575566", "transparent", "#B9868B", "#D98A98", "#F0C64E", "#1C1B22", "#1C1B22")),
                 new("white", "Белый", C("#FBF8F3", "#E7E0D6", "#FFFFFF", "transparent", "#F6BDB8", "#F09AA0", "#5BA8D9", "#24303B", "#B8AC9C")),
                 new("tabby", "Полосатый", C("#B8916A", "#9C764F", "#F4E9DC", "#6E5137", "#EDB2A6", "#D98478", "#3A5B2B", "#1F2A19", "#5B4129")),
+                new("galaxy", "Космический", C("#5B4BB7", "#45389A", "#C9C2F5", "#F5D76E", "#E7A6D8", "#F29AC8", "#7FE3E0", "#1D1838", "#2A2160"), Plus: true),
             ],
             [PetSpecies.Corgi] =
             [
                 new("red", "Рыжий", C("#E8914A", "#CC742F", "#FFF8F0", "#E8914A", "#F4B8A0", "#2C2530", "#2C2530", "#2C2530", "#8E4E1C")),
                 new("fawn", "Песочный", C("#E9BA79", "#D29C55", "#FFF9F0", "#E9BA79", "#F4C4AE", "#2C2530", "#2C2530", "#2C2530", "#94683A")),
                 new("tricolor", "Триколор", C("#3B3541", "#2A2530", "#FFF8F0", "#D78F4B", "#C99A8E", "#1E1A22", "#2C2530", "#2C2530", "#1E1A22")),
+                new("merle", "Голубой мерль", C("#9AA9BF", "#7D8CA4", "#FFFFFF", "#4A5468", "#E7B3B5", "#2C2530", "#5BA8D9", "#1E2430", "#4A5468"), Plus: true),
             ],
             [PetSpecies.Hamster] =
             [
@@ -57,6 +59,7 @@ public sealed partial record PetCatalog(
                 new("white", "Белый", C("#FBF7F1", "#E6DDD1", "#FFFFFF", "#FBF7F1", "#F5BABA", "#F09AA3", "#8E2F45", "#5E1B2C", "#B6A897")),
                 new("gray", "Серый", C("#9FA5B1", "#838A98", "#EEF0F4", "#9FA5B1", "#EDB4B6", "#E58F9A", "#2B2230", "#2B2230", "#5A606D")),
                 new("chocolate", "Шоколадный", C("#8C5F42", "#734B32", "#F2E2D2", "#8C5F42", "#D9A39C", "#D98390", "#1F181C", "#1F181C", "#4A2F1F")),
+                new("panda", "Панда", C("#FFFFFF", "#E4E4EA", "#FFFFFF", "#2E2B36", "#F2B8C0", "#2E2B36", "#2E2B36", "#2E2B36", "#2E2B36"), Plus: true),
             ],
         },
         [
@@ -83,8 +86,12 @@ public sealed partial record PetCatalog(
     public bool IsKnownPalette(PetSpecies species, string palette, bool enabledOnly = true) =>
         Palettes.TryGetValue(species, out IReadOnlyList<PetPaletteDef>? list) && list.Any(p => p.Key == palette && (p.Enabled || !enabledOnly));
 
+    /// <summary>Окрас только для Plus.</summary>
+    public bool IsPlusPalette(PetSpecies species, string palette) =>
+        Palettes.TryGetValue(species, out IReadOnlyList<PetPaletteDef>? list) && list.Any(p => p.Key == palette && p.Plus);
+
     /// <summary>Первый включённый окрас вида — при смене вида, если окрас не выбран.</summary>
-    public string FirstPalette(PetSpecies species) => Palettes[species].FirstOrDefault(p => p.Enabled)?.Key ?? Palettes[species][0].Key;
+    public string FirstPalette(PetSpecies species) => Palettes[species].FirstOrDefault(p => p.Enabled && !p.Plus)?.Key ?? Palettes[species][0].Key;
 
     public IReadOnlyList<string> AccessoriesFor(int level) =>
         Accessories.Where(a => a.Enabled && level >= a.Level).Select(a => a.Key).ToList();
@@ -106,7 +113,10 @@ public sealed partial record PetCatalog(
         var palettes = new Dictionary<PetSpecies, IReadOnlyList<PetPaletteDef>>();
         foreach ((PetSpecies species, IReadOnlyList<PetPaletteDef> defaults) in Default.Palettes)
         {
-            List<PetPaletteDef> own = stored.Palettes.TryGetValue(species, out IReadOnlyList<PetPaletteDef>? list) ? [.. list] : [];
+            // Встроенный окрас Plus остаётся окрасом Plus, даже если в сохранённой правке флага нет.
+            List<PetPaletteDef> own = stored.Palettes.TryGetValue(species, out IReadOnlyList<PetPaletteDef>? list)
+                ? list.Select(p => defaults.FirstOrDefault(d => d.Key == p.Key) is { Plus: true } ? p with { Plus = true } : p).ToList()
+                : [];
             own.AddRange(defaults.Where(d => own.All(o => o.Key != d.Key)));
             palettes[species] = own;
         }
@@ -131,6 +141,11 @@ public sealed partial record PetCatalog(
             if (!list.Any(p => p.Enabled))
             {
                 problems.Add($"{species}: нужен хотя бы один включённый окрас");
+            }
+
+            if (!list.Any(p => p.Enabled && !p.Plus))
+            {
+                problems.Add($"{species}: нужен хотя бы один включённый окрас без Plus");
             }
 
             foreach (PetPaletteDef p in list)

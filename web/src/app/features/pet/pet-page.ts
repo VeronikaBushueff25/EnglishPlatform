@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCheck, lucideCookie, lucideDices, lucideFlame, lucideGift, lucideLock, lucideEye, lucideMessageCircleQuestion, lucideRepeat, lucideShare2, lucideShirt, lucideSparkles, lucideVolume2 } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
@@ -18,12 +18,13 @@ import { PetQuestDto } from '../../core/api/models/pet-quest-dto';
 import { PetSpecies as ApiSpecies } from '../../core/api/models/pet-species';
 import { problemMessage } from '../../core/http/problem';
 import { Pronunciation } from '../../shared/pronunciation';
-import { ACCESSORIES, NAME_IDEAS, NAME_IDEAS_EN, PALETTES, PALETTE_CHOICES, PetAccessory, PetMood, PetSpecies, SPECIES_LABELS, toSpecies } from './pet-art';
+import { ACCESSORIES, NAME_IDEAS, NAME_IDEAS_EN, PALETTES, PALETTE_CHOICES, PLUS_ACCESSORIES, PetAccessory, PetMood, PetSpecies, SPECIES_LABELS, isPlusPalette, toSpecies } from './pet-art';
 import { PetQuiz } from './pet-quiz';
 import { PetRoom } from './pet-room';
 import { DECOR, DECOR_COUNTERS, MOOD_LABELS, PetLine, PetStore, PetWord, QUESTS, STAGE_LABELS, baseMood, dayChest, isNight, n, nextQuest, petLine, regularQuests, stageOf } from './pet-store';
 import { PetView } from './pet-view';
 import { SupportStatus } from '../../shared/support-status';
+import { PlusStatus, isPlusRequired } from '../../shared/plus-status';
 
 const SPECIES: PetSpecies[] = ['cat', 'corgi', 'hamster'];
 const API_SPECIES: Record<PetSpecies, ApiSpecies> = { cat: 'Cat', corgi: 'Corgi', hamster: 'Hamster' };
@@ -93,7 +94,7 @@ function writeLocal(key: string, value: string): void {
         <section class="flex flex-col gap-2">
           <h2 class="font-medium">Окрас</h2>
           <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Окрас">
-            @for (p of paletteKeys(kind()); track p) {
+            @for (p of adoptPaletteKeys(kind()); track p) {
               <button type="button" role="radio" class="size-9 rounded-full border-[3px] border-white shadow-[0_0_0_1px_var(--border)]"
                       [class.shadow-[0_0_0_2px_var(--primary)]]="palette() === p" [style.background]="palettes[kind()][p].fur"
                       [attr.aria-checked]="palette() === p" [attr.aria-label]="palettes[kind()][p].label" [title]="palettes[kind()][p].label"
@@ -152,6 +153,7 @@ function writeLocal(key: string, value: string): void {
               <span class="min-w-0 flex-1"><b>Примерка: {{ f.label }}</b> · {{ f.hint }}</span>
               @if (f.support) { <a hlmBtn size="sm" class="h-8" routerLink="/support">Поддержать</a> }
               @if (f.invite) { <a hlmBtn size="sm" class="h-8" routerLink="/friends" [queryParams]="{ tab: 'find' }">Пригласить друга</a> }
+              @if (f.plus) { <a hlmBtn size="sm" class="h-8" routerLink="/plus">Что в Plus</a> }
               <button hlmBtn size="sm" variant="ghost" type="button" class="h-8" (click)="stopFitting()">Снять</button>
             </div>
           }
@@ -325,7 +327,7 @@ function writeLocal(key: string, value: string): void {
           <div class="flex flex-wrap gap-2 px-4">
             <button type="button" class="rounded-full border px-3 py-1.5 text-sm" [class.border-primary]="!pet.accessory" [class.text-primary]="!pet.accessory" (click)="wear(null)">Без аксессуара</button>
             @for (a of accessoryKeys; track a) {
-              @if ((accessories[a].enabled === false && pet.accessory !== a) || (a === 'santa' && !unlocked(pet, a))) {
+              @if ((accessories[a].enabled === false && pet.accessory !== a) || (a === 'santa' && !unlocked(pet, a)) || (plusAccessory(a) && !plusVisible())) {
                 <!-- выключено в админке; новогоднюю шапочку уже не получить тем, кто завёл питомца после праздника -->
               } @else if (unlocked(pet, a)) {
                 <button type="button" class="rounded-full border px-3 py-1.5 text-sm" [class.border-primary]="pet.accessory === a" [class.text-primary]="pet.accessory === a" (click)="wear(a)">{{ accessories[a].label }}</button>
@@ -333,7 +335,7 @@ function writeLocal(key: string, value: string): void {
                 <button type="button" class="text-muted-foreground hover:text-primary hover:border-primary/50 rounded-full border border-dashed px-3 py-1.5 text-sm"
                         [class.border-primary]="tryAccessory() === a" [class.text-primary]="tryAccessory() === a"
                         [title]="'Примерить: ' + accessories[a].label" (click)="tryOn(a)">
-                  {{ accessories[a].label }} · {{ a === 'heart' ? 'за поддержку проекта' : a === 'friends' ? 'за приглашение друга' : a === 'santa' ? 'новогодний подарок' : 'с ' + accessories[a].level + ' уровня' }}
+                  {{ accessories[a].label }} · {{ a === 'heart' ? 'за поддержку проекта' : a === 'friends' ? 'за приглашение друга' : a === 'santa' ? 'новогодний подарок' : plusAccessory(a) ? 'в Plus' : 'с ' + accessories[a].level + ' уровня' }}
                 </button>
               }
             }
@@ -347,8 +349,12 @@ function writeLocal(key: string, value: string): void {
             @for (p of paletteKeys(speciesKey()); track p) {
               <button type="button" role="radio" class="size-9 rounded-full border-[3px] border-white shadow-[0_0_0_1px_var(--border)]"
                       [class.shadow-[0_0_0_2px_var(--primary)]]="pet.palette === p" [style.background]="palettes[speciesKey()][p].fur"
-                      [attr.aria-checked]="pet.palette === p" [attr.aria-label]="palettes[speciesKey()][p].label" [title]="palettes[speciesKey()][p].label"
-                      (click)="restyle(p)"></button>
+                      [attr.aria-checked]="pet.palette === p" [attr.aria-label]="palettes[speciesKey()][p].label" [title]="plusTitle(speciesKey(), p)"
+                      [class.relative]="isPlus(speciesKey(), p)" (click)="restyle(p)">
+                @if (isPlus(speciesKey(), p)) {
+                  <span class="absolute -top-2 -right-2 rounded-full bg-violet-600 px-1 text-[10px] leading-4 font-semibold text-white">✦</span>
+                }
+              </button>
             }
           </div>
           <div class="px-4">
@@ -370,8 +376,12 @@ function writeLocal(key: string, value: string): void {
                   @for (p of paletteKeys(next); track p) {
                     <button type="button" role="radio" class="size-9 rounded-full border-[3px] border-white shadow-[0_0_0_1px_var(--border)]"
                             [class.shadow-[0_0_0_2px_var(--primary)]]="switchPalette() === p" [style.background]="palettes[next][p].fur"
-                            [attr.aria-checked]="switchPalette() === p" [attr.aria-label]="palettes[next][p].label" [title]="palettes[next][p].label"
-                            (click)="switchPalette.set(p)"></button>
+                            [attr.aria-checked]="switchPalette() === p" [attr.aria-label]="palettes[next][p].label" [title]="plusTitle(next, p)"
+                            [class.relative]="isPlus(next, p)" (click)="pickSwitchPalette(next, p)">
+                      @if (isPlus(next, p)) {
+                        <span class="absolute -top-2 -right-2 rounded-full bg-violet-600 px-1 text-[10px] leading-4 font-semibold text-white">✦</span>
+                      }
+                    </button>
                   }
                 </div>
                 <div class="flex flex-wrap gap-2">
@@ -410,6 +420,8 @@ function writeLocal(key: string, value: string): void {
 export class PetPage {
   protected readonly store = inject(PetStore);
   private readonly support = inject(SupportStatus);
+  private readonly plus = inject(PlusStatus);
+  private readonly router = inject(Router);
   private readonly api = inject(Api);
   private readonly i18n = inject(I18n);
   private readonly pronunciation = inject(Pronunciation);
@@ -447,7 +459,7 @@ export class PetPage {
   /** Примерка закрытой вещи: видна на питомце или в комнате, но не сохраняется. */
   protected readonly tryAccessory = signal<PetAccessory | null>(null);
   protected readonly tryDecor = signal<string | null>(null);
-  protected readonly fitting = signal<{ label: string; hint: string; support: boolean; invite?: boolean } | null>(null);
+  protected readonly fitting = signal<{ label: string; hint: string; support: boolean; invite?: boolean; plus?: boolean } | null>(null);
   private readonly words = signal<PetWord[]>([]);
   private readonly tick = signal(0);
   protected readonly night = signal(isNight());
@@ -594,8 +606,9 @@ export class PetPage {
     return s === this.kind() ? this.palette() : PALETTE_CHOICES[s][0];
   }
 
+  /** Окрасы Plus не показываем, пока Plus скрыт (кроме тех, у кого он уже есть). */
   protected paletteKeys(s: PetSpecies): string[] {
-    return PALETTE_CHOICES[s];
+    return this.plus.visible() ? PALETTE_CHOICES[s] : PALETTE_CHOICES[s].filter((p) => !isPlusPalette(s, p));
   }
 
   protected pickSpecies(s: PetSpecies): void {
@@ -711,14 +724,17 @@ export class PetPage {
     this.tryAccessory.set(accessory);
     const support = accessory === 'heart';
     const invite = accessory === 'friends';
-    const hint = support
+    const plus = this.plusAccessory(accessory);
+    const hint = plus
+      ? 'для подписчиков Plus'
+      : support
       ? 'дарится тем, кто поддержал проект'
       : invite
         ? 'дарится за друга, который пришёл по вашей ссылке'
         : accessory === 'santa'
           ? 'дарилась на Новый год всем, у кого уже был питомец'
           : `откроется с ${a.level} уровня`;
-    this.fitting.set({ label: a.label, hint, support, invite });
+    this.fitting.set({ label: a.label, hint, support, invite, plus });
     this.show('happy', 1800);
     this.showRoom();
   }
@@ -777,7 +793,45 @@ export class PetPage {
   }
 
   protected restyle(palette: string): Promise<void> {
+    if (!this.canUse(this.speciesKey(), palette)) return Promise.resolve();
     return this.save({ palette });
+  }
+
+  // ---------- Plus ----------
+
+  protected isPlus(s: PetSpecies, palette: string): boolean {
+    return isPlusPalette(s, palette);
+  }
+
+  protected plusTitle(s: PetSpecies, palette: string): string {
+    const label = PALETTES[s][palette]?.label ?? palette;
+    return isPlusPalette(s, palette) ? `${label} · окрас Plus` : label;
+  }
+
+  protected readonly plusVisible = computed(() => this.plus.visible());
+
+  protected plusAccessory(a: PetAccessory): boolean {
+    return PLUS_ACCESSORIES.includes(a);
+  }
+
+  /** При знакомстве окрасы Plus показываем только подписчикам — остальным они откроются потом, в «Внешности». */
+  protected adoptPaletteKeys(s: PetSpecies): string[] {
+    return this.plus.active() ? PALETTE_CHOICES[s] : PALETTE_CHOICES[s].filter((p) => !isPlusPalette(s, p));
+  }
+
+  protected pickSwitchPalette(s: PetSpecies, palette: string): void {
+    if (this.canUse(s, palette)) this.switchPalette.set(palette);
+  }
+
+  /** Окрас Plus без подписки — подсказка со ссылкой вместо ошибки сервера. */
+  private canUse(s: PetSpecies, palette: string): boolean {
+    if (!isPlusPalette(s, palette) || this.plus.active()) return true;
+    this.plusToast(`«${PALETTES[s][palette]?.label ?? palette}» — окрас Plus`);
+    return false;
+  }
+
+  private plusToast(title: string): void {
+    toast(title, { description: 'Особые окрасы и вещи для питомца — в подписке Plus.', action: { label: 'Подробнее', onClick: () => void this.router.navigateByUrl('/plus') } });
   }
 
   protected rename(): Promise<void> {
@@ -796,7 +850,8 @@ export class PetPage {
       if (change.accessory !== undefined) this.show('happy', 1800);
       if (change.name) toast.success('Имя сохранено');
     } catch (e) {
-      toast.error(problemMessage(e));
+      if (isPlusRequired(e)) this.plusToast(problemMessage(e));
+      else toast.error(problemMessage(e));
     }
   }
 

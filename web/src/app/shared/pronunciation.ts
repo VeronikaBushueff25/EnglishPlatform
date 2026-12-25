@@ -79,32 +79,34 @@ export class Pronunciation {
     window.speechSynthesis.addEventListener?.('voiceschanged', load);
   }
 
-  speak(text: string, audioUrl?: string | null): void {
+  /** <paramref name="rate"/> — скорость: 1 — обычная, 0.6 — медленно (для фраз в читалке). */
+  speak(text: string, audioUrl?: string | null, rate = 1): void {
     const clean = text.trim();
     if (!clean) return;
     if (this.serverFailures < 2 && clean.length <= SERVER_SPEECH_MAX && typeof Audio !== 'undefined') {
       // Audio создаётся прямо в обработчике нажатия: так iPhone разрешает воспроизведение.
       this.play(speechUrl(clean, this.accent()), () => {
         this.serverFailures++;
-        this.fallback(clean, audioUrl);
-      }, () => (this.serverFailures = 0));
+        this.fallback(clean, audioUrl, rate);
+      }, () => (this.serverFailures = 0), rate);
       return;
     }
-    this.fallback(clean, audioUrl);
+    this.fallback(clean, audioUrl, rate);
   }
 
-  private fallback(text: string, audioUrl?: string | null): void {
+  private fallback(text: string, audioUrl: string | null | undefined, rate: number): void {
     if (audioUrl && canPlay(audioUrl)) {
-      this.play(audioUrl, () => this.synthesize(text));
+      this.play(audioUrl, () => this.synthesize(text, rate), undefined, rate);
       return;
     }
-    this.synthesize(text);
+    this.synthesize(text, rate);
   }
 
   /** Проигрывает файл; новый звук останавливает предыдущий. */
-  private play(url: string, onFail: () => void, onOk?: () => void): void {
+  private play(url: string, onFail: () => void, onOk?: () => void, rate = 1): void {
     this.current?.pause();
     const audio = new Audio(url);
+    audio.playbackRate = rate;
     this.current = audio;
     let failed = false;
     const fail = () => {
@@ -116,7 +118,7 @@ export class Pronunciation {
     audio.play().then(() => onOk?.(), fail);
   }
 
-  private synthesize(text: string): void {
+  private synthesize(text: string, rate = 1): void {
     if (!this.supported) {
       this.hint('noSpeech');
       return;
@@ -134,7 +136,7 @@ export class Pronunciation {
 
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = voice?.lang.replace('_', '-') ?? (this.accent() === 'American' ? 'en-US' : 'en-GB');
-    utterance.rate = 0.9;
+    utterance.rate = 0.9 * rate;
     if (voice) utterance.voice = voice;
     utterance.onerror = (e) => {
       if (e.error === 'interrupted' || e.error === 'canceled') return;

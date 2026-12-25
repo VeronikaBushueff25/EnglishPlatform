@@ -12,7 +12,7 @@ public sealed class UserProfileTests
     {
         var profile = UserProfile.CreateDefault(Guid.NewGuid(), Now);
 
-        profile.Plan.ShouldBe(SubscriptionPlan.Free);
+        profile.PlanAt(DateTimeOffset.UtcNow).ShouldBe(SubscriptionPlan.Free);
         profile.InterfaceLanguage.ShouldBe(InterfaceLanguage.Ru);
         profile.DailyNewWords.ShouldBe(10);
         profile.DailyReviews.ShouldBe(100);

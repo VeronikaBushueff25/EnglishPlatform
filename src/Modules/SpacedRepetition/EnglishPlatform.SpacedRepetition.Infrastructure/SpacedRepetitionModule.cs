@@ -32,6 +32,8 @@ public sealed class SpacedRepetitionModule : IModule
         services.AddScoped<IReviewScheduler, ReviewScheduler>();
         services.AddScoped<IReviewStats, ReviewStats>();
         services.AddScoped<WordStages>();
+        double activeStability = configuration.GetValue("Statistics:ActiveStabilityDays", 21.0);
+        services.AddScoped<IKnownWords>(sp => new KnownWords(sp.GetRequiredService<WordStages>(), activeStability));
         services.AddScoped<IIntegrationEventHandler<UserWordAdded>, CreateCardOnUserWordAdded>();
         services.AddScoped<IIntegrationEventHandler<UserWordDeleted>, RemoveCardsOnUserWordDeleted>();
     }
