@@ -17,6 +17,8 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    # Без этого после перезагрузки сервера база не поднимается сама, и api бесконечно перезапускается (502 на сайте).
+    restart: unless-stopped
 
   api:
     build:
