@@ -15,7 +15,11 @@ public sealed record DictionaryEntry(
     IReadOnlyList<string> Translations,
     IReadOnlyList<string> Examples,
     string? LemmaOf,
-    string? MainGlosses = null);
+    string? MainGlosses = null,
+    IReadOnlyList<DictionarySense>? Senses = null);
+
+/// <summary>Значение из словаря: толкование (по-английски, может не быть) и русские переводы этого значения.</summary>
+public sealed record DictionarySense(string? Hint, IReadOnlyList<string> Translations);
 
 /// <summary>Внешний словарь не ответил (сеть, таймаут) — это не «слова нет», пользователю стоит попробовать позже.</summary>
 public sealed class DictionaryUnavailableException(string message, Exception? inner = null) : Exception(message, inner);

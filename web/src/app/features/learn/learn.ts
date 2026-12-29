@@ -13,6 +13,7 @@ import {
   lucideCircleAlert,
   lucideLightbulb,
   lucidePlay,
+  lucidePlus,
   lucideSparkles,
   lucideVolume2,
   lucideVolumeX,
@@ -24,7 +25,7 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { Api } from '../../core/api/api';
-import { answerTask, finishSession, getLearningToday, getNextTask, getWeakSpots, knowSessionWord, muteSessionAudio, startSession } from '../../core/api/functions';
+import { answerTask, finishSession, getLearningToday, getNextTask, addMyWord, getWeakSpots, knowSessionWord, muteSessionAudio, startSession } from '../../core/api/functions';
 import { toast } from '@spartan-ng/brain/sonner';
 import { AnswerRequest } from '../../core/api/models/answer-request';
 import { AnswerResultDto } from '../../core/api/models/answer-result-dto';
@@ -38,6 +39,7 @@ import { ErrorAlert } from '../../shared/error-alert';
 import { Pronunciation, SpeakButton } from '../../shared/pronunciation';
 import { PetSignals } from '../../core/pet-signals';
 import { SupportInvite } from '../../shared/support-invite';
+import { fromBase } from '../dictionary/vocabulary-labels';
 import { formatTranscription } from '../dictionary/vocabulary-labels';
 import { formatDuration, formatNextReview, pluralRu } from './learn-format';
 
@@ -75,6 +77,7 @@ const RETRIES = 2;
       lucideCircleX,
       lucideLightbulb,
       lucidePlay,
+      lucidePlus,
       lucideSparkles,
       lucideVolume2,
       lucideVolumeX,
@@ -120,7 +123,17 @@ export class Learn {
     const p = this.progress();
     return Number(p.total) > 0 ? Math.round((Number(p.done) / Number(p.total)) * 100) : 0;
   });
-  protected readonly isChoice = computed(() => ['ChooseTranslation', 'ListenChoose', 'ChooseWord'].includes(this.task()?.kind ?? ''));
+  protected readonly isChoice = computed(() => ['ChooseTranslation', 'ListenChoose', 'ChooseWord', 'ChooseSense'].includes(this.task()?.kind ?? ''));
+  /** «Значение в контексте»: предложение, разбитое на «до слова», слово и «после». */
+  protected readonly sentenceParts = computed<[string, string, string] | null>(() => {
+    const t = this.task();
+    if (!t?.sentence) return null;
+    const word = t.highlight ?? '';
+    const at = word ? t.sentence.indexOf(word) : -1;
+    return at < 0 ? [t.sentence, '', ''] : [t.sentence.slice(0, at), word, t.sentence.slice(at + word.length)];
+  });
+  /** Значения, которые добавили учить прямо со знакомства. */
+  protected readonly addedSenses = signal<ReadonlySet<number>>(new Set());
   protected readonly problemWords = computed(() => Number(this.today()?.problemWords ?? 0));
   /** Слабые места показываем, когда ответов достаточно, чтобы доли что-то значили. */
   protected readonly weakTags = computed(() => {
@@ -266,6 +279,17 @@ export class Learn {
     }
   }
 
+  /** «Учить и это»: другое значение слова — отдельным словом в словаре, со своими повторениями. */
+  protected async learnSense(lexemeId: string, sense: number, meaning: string): Promise<void> {
+    try {
+      await this.api.invoke(addMyWord, { body: { ...fromBase(lexemeId), sense } });
+      this.addedSenses.update((s) => new Set(s).add(sense));
+      toast.success(`Значение «${meaning}» в вашем словаре`, { description: 'Оно появится в занятиях отдельно.' });
+    } catch (e) {
+      toast.error(problemMessage(e, 'Не удалось добавить значение.'));
+    }
+  }
+
   protected choose(index: number): void {
     const t = this.task();
     if (this.phase() !== 'task' || !t || this.busy()) {
@@ -347,6 +371,7 @@ export class Learn {
   }
 
   private showTask(task: TaskView): void {
+    if (task.word?.userWordId !== this.task()?.word?.userWordId) this.addedSenses.set(new Set());
     this.task.set(task);
     this.result.set(null);
     this.chosen.set(null);

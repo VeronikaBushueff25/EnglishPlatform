@@ -132,6 +132,10 @@ namespace EnglishPlatform.Vocabulary.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("search_text");
 
+                    b.Property<bool>("SensesChecked")
+                        .HasColumnType("boolean")
+                        .HasColumnName("senses_checked");
+
                     b.Property<string>("Source")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -352,6 +356,10 @@ namespace EnglishPlatform.Vocabulary.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("search_text");
 
+                    b.Property<int?>("Sense")
+                        .HasColumnType("integer")
+                        .HasColumnName("sense");
+
                     b.Property<string>("Text")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -391,15 +399,17 @@ namespace EnglishPlatform.Vocabulary.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId", "AddedAt")
                         .HasDatabaseName("ix_user_words_user_id_added_at");
 
-                    b.HasIndex("UserId", "LexemeId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_user_words_user_id_lexeme_id")
-                        .HasFilter("lexeme_id IS NOT NULL");
-
                     b.HasIndex("UserId", "NormalizedText")
                         .IsUnique()
                         .HasDatabaseName("ix_user_words_user_id_normalized_text")
                         .HasFilter("lexeme_id IS NULL");
+
+                    b.HasIndex("UserId", "LexemeId", "Sense")
+                        .IsUnique()
+                        .HasDatabaseName("ix_user_words_user_id_lexeme_id_sense")
+                        .HasFilter("lexeme_id IS NOT NULL");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("UserId", "LexemeId", "Sense"), false);
 
                     b.ToTable("user_words", "vocabulary");
                 });
@@ -418,7 +428,8 @@ namespace EnglishPlatform.Vocabulary.Infrastructure.Persistence.Migrations
 
                             b1.Property<string>("Translation");
 
-                            b1.HasKey("LexemeId", "__synthesizedOrdinal");
+                            b1.HasKey("LexemeId", "__synthesizedOrdinal")
+                                .HasName("pk_lexemes");
 
                             b1.ToTable("lexemes", "vocabulary");
 
@@ -429,6 +440,56 @@ namespace EnglishPlatform.Vocabulary.Infrastructure.Persistence.Migrations
                             b1.WithOwner()
                                 .HasForeignKey("LexemeId")
                                 .HasConstraintName("fk_lexemes_lexemes_lexeme_id");
+                        });
+
+                    b.OwnsMany("EnglishPlatform.Vocabulary.Domain.LexemeSense", "Senses", b1 =>
+                        {
+                            b1.Property<Guid>("LexemeId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<string>("Hint");
+
+                            b1.Property<string>("PartOfSpeech");
+
+                            b1.PrimitiveCollection<string>("Translations")
+                                .IsRequired();
+
+                            b1.HasKey("LexemeId", "__synthesizedOrdinal");
+
+                            b1.ToTable("lexemes", "vocabulary");
+
+                            b1
+                                .ToJson("senses")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("LexemeId")
+                                .HasConstraintName("fk_lexemes_lexemes_lexeme_id");
+
+                            b1.OwnsOne("EnglishPlatform.Vocabulary.Domain.LexemeExample", "Example", b2 =>
+                                {
+                                    b2.Property<Guid>("LexemeSenseLexemeId");
+
+                                    b2.Property<int>("LexemeSense__synthesizedOrdinal");
+
+                                    b2.Property<string>("Text")
+                                        .IsRequired();
+
+                                    b2.Property<string>("Translation");
+
+                                    b2.HasKey("LexemeSenseLexemeId", "LexemeSense__synthesizedOrdinal")
+                                        .HasName("pk_lexemes");
+
+                                    b2.ToTable("lexemes", "vocabulary");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("LexemeSenseLexemeId", "LexemeSense__synthesizedOrdinal")
+                                        .HasConstraintName("fk_lexemes_lexemes_lexeme_sense_lexeme_id_lexeme_sense__synthesize");
+                                });
+
+                            b1.Navigation("Example");
                         });
 
                     b.OwnsMany("EnglishPlatform.Vocabulary.Domain.LexemeTranslation", "Translations", b1 =>
@@ -458,6 +519,8 @@ namespace EnglishPlatform.Vocabulary.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Examples");
+
+                    b.Navigation("Senses");
 
                     b.Navigation("Translations");
                 });

@@ -59,6 +59,40 @@ public sealed class LexemeExample(string text, string? translation)
     public string? Translation { get; private set; } = translation;
 }
 
+/// <summary>
+/// Одно значение многозначного слова: свои переводы, часть речи, короткая подсказка (толкование из Викисловаря,
+/// по-английски) и пример именно этого значения. run: «бежать» (He runs every morning) и «управлять» (She runs a shop).
+/// </summary>
+public sealed class LexemeSense
+{
+    public const int MaxTranslations = 3;
+    public const int MaxHintLength = 120;
+
+    private LexemeSense()
+    {
+        Translations = [];
+    }
+
+    public LexemeSense(IEnumerable<string> translations, PartOfSpeech? partOfSpeech, string? hint, LexemeExample? example)
+    {
+        Translations = translations.ToList();
+        PartOfSpeech = partOfSpeech;
+        Hint = hint;
+        Example = example;
+    }
+
+    public List<string> Translations { get; private set; }
+
+    public PartOfSpeech? PartOfSpeech { get; private set; }
+
+    public string? Hint { get; private set; }
+
+    public LexemeExample? Example { get; private set; }
+
+    internal LexemeSense Without(ISet<string> removed) =>
+        new(Translations.Where(t => !removed.Contains(t)), PartOfSpeech, Hint, Example);
+}
+
 /// <summary>Единица общей базы лексики: слово, фраза, идиома или фразовый глагол.</summary>
 public sealed class Lexeme : Entity<Guid>
 {
@@ -69,6 +103,7 @@ public sealed class Lexeme : Entity<Guid>
     public const int MaxAudioUrlLength = 512;
     public const int MaxTranslations = 10;
     public const int MaxExamples = 10;
+    public const int MaxSenses = 6;
     public const string DefaultLanguage = "ru";
 
     private Lexeme()
@@ -79,6 +114,7 @@ public sealed class Lexeme : Entity<Guid>
         Translations = [];
         Examples = [];
         CategoryIds = [];
+        Senses = [];
     }
 
     private Lexeme(Guid id, DateTimeOffset now)
@@ -90,6 +126,7 @@ public sealed class Lexeme : Entity<Guid>
         Translations = [];
         Examples = [];
         CategoryIds = [];
+        Senses = [];
         CreatedAt = now;
         UpdatedAt = now;
     }
@@ -117,6 +154,15 @@ public sealed class Lexeme : Entity<Guid>
     public List<LexemeTranslation> Translations { get; private set; }
 
     public List<LexemeExample> Examples { get; private set; }
+
+    /// <summary>
+    /// Значения многозначного слова (два и больше), по важности. Пусто — слово однозначное или значения ещё не разобраны:
+    /// тогда работает общий список <see cref="Translations"/>. Он остаётся главным: значения его дополняют.
+    /// </summary>
+    public List<LexemeSense> Senses { get; private set; }
+
+    /// <summary>Значения уже искали во внешнем словаре (нашлись или нет) — второй раз не идём.</summary>
+    public bool SensesChecked { get; private set; }
 
     /// <summary>Категории (тематические наборы). Хранятся массивом uuid[] с GIN-индексом.</summary>
     public List<Guid> CategoryIds { get; private set; }
@@ -154,11 +200,70 @@ public sealed class Lexeme : Entity<Guid>
         return lexeme;
     }
 
-    /// <summary>Правка администратором — это и есть проверка.</summary>
+    /// <summary>
+    /// Правка администратором — это и есть проверка. Переводы, которые администратор убрал, уходят и из значений;
+    /// если значимых значений осталось меньше двух, слово считается однозначным.
+    /// </summary>
     public void Update(LexemeData data, DateTimeOffset now)
     {
+        var before = Translations.Select(t => t.Text).ToHashSet(StringComparer.OrdinalIgnoreCase);
         Apply(data, now);
+        before.ExceptWith(Translations.Select(t => t.Text));
+        if (before.Count > 0 && Senses.Count > 0)
+        {
+            SetSenses(Senses.Select(s => s.Without(before)).ToList(), now);
+        }
+
         NeedsReview = false;
+    }
+
+    /// <summary>Значения разобрать заново (из словаря при следующем открытии или кнопкой в админке).</summary>
+    public void ResetSenses(DateTimeOffset now)
+    {
+        Senses = [];
+        SensesChecked = false;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// Значения слова: пустые выбрасываются, перевод встречается только в первом значении, где он есть;
+    /// меньше двух значений — слово однозначное (значения не храним).
+    /// </summary>
+    public void SetSenses(IEnumerable<LexemeSense> senses, DateTimeOffset now)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        List<LexemeSense> clean = [];
+        foreach (LexemeSense sense in senses)
+        {
+            List<string> translations = sense.Translations
+                .Select(TextNormalizer.Clean)
+                .Where(t => t.Length is > 0 and <= MaxTranslationLength && seen.Add(t))
+                .Take(LexemeSense.MaxTranslations)
+                .ToList();
+            if (translations.Count == 0)
+            {
+                continue;
+            }
+
+            string? hint = TextNormalizer.NullIfEmpty(sense.Hint);
+            if (hint is { Length: > LexemeSense.MaxHintLength })
+            {
+                hint = hint[..(LexemeSense.MaxHintLength - 1)].TrimEnd() + "…";
+            }
+
+            LexemeExample? example = sense.Example is { } e && TextNormalizer.Clean(e.Text) is { Length: > 0 and <= MaxExampleLength } text
+                ? new LexemeExample(text, TextNormalizer.NullIfEmpty(e.Translation))
+                : null;
+            clean.Add(new LexemeSense(translations, sense.PartOfSpeech, hint, example));
+            if (clean.Count == MaxSenses)
+            {
+                break;
+            }
+        }
+
+        Senses = clean.Count >= 2 ? clean : [];
+        SensesChecked = true;
+        UpdatedAt = now;
     }
 
     /// <summary>

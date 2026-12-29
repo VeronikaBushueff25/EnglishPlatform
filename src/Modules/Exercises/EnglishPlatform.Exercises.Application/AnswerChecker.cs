@@ -51,7 +51,7 @@ public static class AnswerChecker
     {
         return task.Kind switch
         {
-            ExerciseKind.ChooseTranslation or ExerciseKind.ListenChoose or ExerciseKind.ChooseWord => CheckChoice(task, answer),
+            ExerciseKind.ChooseTranslation or ExerciseKind.ListenChoose or ExerciseKind.ChooseWord or ExerciseKind.ChooseSense => CheckChoice(task, answer),
             ExerciseKind.TypeWord or ExerciseKind.FillGap => CheckTyped(task, answer),
             _ => new CheckResult(AnswerVerdict.Correct, ErrorTag.None, task.Word.Text, "Слово добавлено в занятие."),
         };
@@ -75,6 +75,19 @@ public static class AnswerChecker
         if (chosen == task.CorrectOption)
         {
             return new CheckResult(AnswerVerdict.Correct, ErrorTag.None, correct, "Верно!");
+        }
+
+        if (task.Kind == ExerciseKind.ChooseSense)
+        {
+            string picked = task.Options[chosen.Value];
+            bool otherSense = task.Word.OtherSenses?.Any(s => s.Meaning == picked) == true;
+            return new CheckResult(
+                AnswerVerdict.Wrong,
+                ErrorTag.WrongWord,
+                correct,
+                otherSense
+                    ? $"Неверно. Здесь «{task.Word.Text}» — это «{correct}». «{picked}» — тоже значение этого слова, но в другом предложении."
+                    : $"Неверно. Здесь «{task.Word.Text}» — это «{correct}».");
         }
 
         return task.Kind == ExerciseKind.ChooseWord

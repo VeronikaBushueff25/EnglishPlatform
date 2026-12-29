@@ -67,6 +67,9 @@ public enum PetActivity
 
     /// <summary>Тренировка грамматики.</summary>
     Grammar,
+
+    /// <summary>Практика «Многозначные слова» (в просьбы дня не попадает: слов для неё может не быть).</summary>
+    Senses,
 }
 
 /// <summary>Просьба питомца на сегодня: сделать учебное дело несколько раз и получить угощения.</summary>
@@ -425,7 +428,7 @@ public sealed class Pet : Entity<Guid>
             case PetActivity.Reading:
                 TextsRead += amount;
                 break;
-            case PetActivity.Match or PetActivity.Blitz or PetActivity.Scramble or PetActivity.Listen or PetActivity.Spell or PetActivity.FindError:
+            case PetActivity.Match or PetActivity.Blitz or PetActivity.Scramble or PetActivity.Listen or PetActivity.Spell or PetActivity.FindError or PetActivity.Senses:
                 GamesPlayed += amount;
                 break;
         }

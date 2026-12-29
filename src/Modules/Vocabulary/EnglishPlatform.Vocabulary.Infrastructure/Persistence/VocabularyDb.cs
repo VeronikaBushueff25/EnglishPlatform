@@ -115,6 +115,12 @@ internal sealed class LexemeConfiguration : IEntityTypeConfiguration<Lexeme>
         // Переводы и примеры читаются и пишутся только вместе со словом — храним их в jsonb.
         lexeme.OwnsMany(l => l.Translations, t => t.ToJson());
         lexeme.OwnsMany(l => l.Examples, e => e.ToJson());
+        lexeme.OwnsMany(l => l.Senses, s =>
+        {
+            s.ToJson();
+            s.Property(x => x.PartOfSpeech).HasConversion<string>();
+            s.OwnsOne(x => x.Example);
+        });
 
         // Одно и то же слово может быть разными частями речи (run — глагол и существительное), но не дважды одной.
         // Одно слово — одна запись: разные части речи — это переводы одной записи, а не повторы.
@@ -159,8 +165,8 @@ internal sealed class UserWordConfiguration : IEntityTypeConfiguration<UserWord>
         word.Property(w => w.Note).HasMaxLength(UserWord.MaxNoteLength);
         word.PrimitiveCollection(w => w.Translations);
 
-        // Слово общей базы — не больше одного раза в словаре; свои слова — без повторов по тексту.
-        word.HasIndex(w => new { w.UserId, w.LexemeId }).IsUnique().HasFilter("lexeme_id IS NOT NULL");
+        // Слово общей базы — не больше одного раза в словаре (или по разу на значение); свои слова — без повторов по тексту.
+        word.HasIndex(w => new { w.UserId, w.LexemeId, w.Sense }).IsUnique().AreNullsDistinct(false).HasFilter("lexeme_id IS NOT NULL");
         word.HasIndex(w => new { w.UserId, w.NormalizedText }).IsUnique().HasFilter("lexeme_id IS NULL");
         word.HasIndex(w => new { w.UserId, w.AddedAt });
         word.HasIndex(w => w.LexemeId);

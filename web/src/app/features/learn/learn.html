@@ -208,6 +208,27 @@
                     </div>
                   }
                 </div>
+                @if (!t.isWarmUp && w.otherSenses?.length) {
+                  <div hlmCardContent class="pt-0">
+                    <div class="rounded-2xl border border-dashed p-3">
+                      <p class="text-muted-foreground mb-2 text-sm">Ещё значения <span lang="en">{{ w.text }}</span> — их можно учить отдельно:</p>
+                      <ul class="flex flex-col gap-1.5">
+                        @for (s of w.otherSenses; track s.index) {
+                          <li class="flex items-center gap-2 text-sm">
+                            <span translate="no" class="min-w-0 flex-1">{{ s.meaning }}</span>
+                            @if (s.inDictionary || addedSenses().has(+s.index)) {
+                              <span class="text-success flex items-center gap-1 text-xs font-medium"><ng-icon name="lucideCircleCheck" /> Учите</span>
+                            } @else if (w.lexemeId) {
+                              <button hlmBtn variant="ghost" size="sm" type="button" class="h-8" [disabled]="busy()" (click)="learnSense(w.lexemeId, +s.index, s.meaning)">
+                                <ng-icon name="lucidePlus" /> Учить и это
+                              </button>
+                            }
+                          </li>
+                        }
+                      </ul>
+                    </div>
+                  </div>
+                }
                 <div hlmCardFooter class="flex flex-col gap-2 sm:flex-row">
                   <button hlmBtn type="button" class="h-12 w-full text-base sm:flex-1" [disabled]="busy()" (click)="continueIntro()">
                     {{ t.isWarmUp ? 'Помню, дальше' : 'Запомнил, проверить' }}
@@ -233,6 +254,10 @@
           }
 
           @case ('ChooseWord') {
+            <ng-container *ngTemplateOutlet="choice" />
+          }
+
+          @case ('ChooseSense') {
             <ng-container *ngTemplateOutlet="choice" />
           }
 
@@ -320,6 +345,19 @@
                     Не могу слушать
                   </button>
                 }
+              } @else if (t.kind === 'ChooseSense') {
+                <p class="text-muted-foreground text-sm">
+                  Что значит слово в этом предложении?
+                  @if (t.promptNote) {
+                    · {{ t.promptNote }}
+                  }
+                </p>
+                @if (sentenceParts(); as parts) {
+                  <div class="flex items-start justify-center gap-1 pt-2">
+                    <p class="text-xl leading-relaxed" lang="en">{{ parts[0] }}<mark class="bg-primary/15 text-foreground rounded px-1 font-semibold">{{ parts[1] }}</mark>{{ parts[2] }}</p>
+                    <app-speak-button [text]="t.sentence ?? ''" />
+                  </div>
+                }
               } @else if (t.kind === 'ChooseWord') {
                 <p class="text-muted-foreground text-sm">
                   @if (t.isWarmUp) {
@@ -404,6 +442,9 @@
                   <span class="text-muted-foreground font-mono text-sm">{{ transcription(r.word.transcription) }}</span>
                 </div>
                 <p translate="no" class="text-sm">{{ r.word.translations.join(', ') }}</p>
+                @if (task()?.kind === 'ChooseSense' && r.word.exampleTranslation) {
+                  <p translate="no" class="text-muted-foreground pt-1 text-sm">{{ r.word.exampleTranslation }}</p>
+                }
                 @if (r.isWarmUp) {
                   <p class="text-muted-foreground pt-1 text-xs">Это была разминка, сейчас — основное задание.</p>
                 } @else if (r.nextReviewAt) {

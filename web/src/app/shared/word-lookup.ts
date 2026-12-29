@@ -76,23 +76,68 @@ export function looksEnglish(text: string): boolean {
                   </div>
                 </div>
                 <app-speak-button [text]="item.text" [audioUrl]="item.audioUrl" />
-                @if (item.myWordId || added().has(item.id)) {
+                @if (wholeInDictionary(item)) {
                   <span class="text-success flex h-9 items-center gap-1 px-2 text-sm font-medium">
                     <ng-icon name="lucideCheck" /> В словаре
                   </span>
-                } @else {
-                  <button hlmBtn size="sm" type="button" class="h-9" [disabled]="adding().has(item.id)" (click)="add(item)">
+                } @else if (learningSenses(item).size === 0) {
+                  <button hlmBtn size="sm" type="button" class="h-9" [variant]="item.senses.length > 1 ? 'outline' : 'default'" [disabled]="adding().has(item.id)"
+                          [title]="item.senses.length > 1 ? 'Учить слово во всех значениях' : ''" (click)="add(item)">
                     @if (adding().has(item.id)) {
                       <hlm-spinner aria-label="Добавляем" />
                     } @else {
                       <ng-icon name="lucidePlus" />
                     }
-                    В мои слова
+                    {{ item.senses.length > 1 ? 'Все значения' : 'В мои слова' }}
                   </button>
                 }
               </div>
-              <p translate="no" class="text-base">{{ translations(item) }}</p>
-              @if (item.examples[0]; as example) {
+              @if (item.senses.length > 1) {
+                <p class="text-muted-foreground text-sm">
+                  {{ context() ? 'У слова несколько значений — нажмите «+» у того, в котором оно в тексте.' : 'У слова несколько значений — можно учить только нужное.' }}
+                </p>
+                <ol class="flex flex-col gap-2" aria-label="Значения">
+                  @for (sense of item.senses; track $index; let si = $index) {
+                    <li class="flex items-start gap-2 rounded-2xl border p-3" [class.border-primary]="learningSenses(item).has(si)">
+                      <span class="text-muted-foreground w-4 shrink-0 pt-0.5 text-sm tabular-nums">{{ si + 1 }}</span>
+                      <div class="min-w-0 flex-1">
+                        <p translate="no" class="font-medium">{{ sense.translations.join(', ') }}</p>
+                        @if (sense.hint || (sense.partOfSpeech && sense.partOfSpeech !== item.partOfSpeech)) {
+                          <p class="text-muted-foreground text-xs">
+                            @if (sense.partOfSpeech && sense.partOfSpeech !== item.partOfSpeech) {
+                              <span>{{ posLabels[sense.partOfSpeech] }}</span>
+                              @if (sense.hint) { · }
+                            }
+                            @if (sense.hint) {
+                              <span lang="en" translate="no">{{ sense.hint }}</span>
+                            }
+                          </p>
+                        }
+                        @if (sense.example; as example) {
+                          <p class="mt-1 text-sm">
+                            <span class="italic" lang="en">{{ example.text }}</span>
+                            @if (example.translation) {
+                              <span translate="no" class="text-muted-foreground block">{{ example.translation }}</span>
+                            }
+                          </p>
+                        }
+                      </div>
+                      @if (learningSenses(item).has(si)) {
+                        <ng-icon name="lucideCheck" class="text-success mt-1 shrink-0" aria-label="Учите это значение" />
+                      } @else if (!wholeInDictionary(item)) {
+                        <button hlmBtn size="icon" type="button" class="size-8 shrink-0" [disabled]="adding().has(item.id)"
+                                [attr.aria-label]="'Учить в значении «' + sense.translations[0] + '»'" [title]="'Учить в значении «' + sense.translations[0] + '»'"
+                                (click)="add(item, si)">
+                          <ng-icon name="lucidePlus" />
+                        </button>
+                      }
+                    </li>
+                  }
+                </ol>
+              } @else {
+                <p translate="no" class="text-base">{{ translations(item) }}</p>
+              }
+              @if (item.senses.length <= 1 && item.examples[0]; as example) {
                 <p class="text-sm">
                   <span class="italic" lang="en">{{ example.text }}</span>
                   @if (example.translation) {
@@ -117,6 +162,8 @@ export class WordLookup {
 
   readonly text = input.required<string>();
   readonly showOwnWordLink = input(true);
+  /** Предложение, где встретилось слово: при выборе значения оно станет примером к слову. */
+  readonly context = input<string | null>(null);
   readonly wordAdded = output<LexemeDto>();
 
   protected readonly typeLabels = LEXEME_TYPE_LABELS;
@@ -124,6 +171,8 @@ export class WordLookup {
   protected readonly transcription = formatTranscription;
   protected readonly adding = signal<ReadonlySet<string>>(new Set());
   protected readonly added = signal<ReadonlySet<string>>(new Set());
+  /** Какие значения выбрали сейчас (id слова базы → номера значений). */
+  protected readonly addedSense = signal<ReadonlyMap<string, ReadonlySet<number>>>(new Map());
 
   protected readonly result = resource({
     params: () => ({ text: this.text().trim() }),
@@ -131,17 +180,32 @@ export class WordLookup {
   });
   protected readonly view = computed<LookupResultDto | undefined>(() => (this.result.hasValue() ? this.result.value() : undefined));
 
+  /** Слово уже в словаре целиком (все значения сразу). */
+  protected wholeInDictionary(item: LexemeDto): boolean {
+    return (!!item.myWordId && item.mySenses.length === 0 && !this.addedSense().has(item.id)) || (this.added().has(item.id) && !this.addedSense().has(item.id));
+  }
+
+  /** Значения слова, которые пользователь учит отдельно. */
+  protected learningSenses(item: LexemeDto): ReadonlySet<number> {
+    return new Set([...item.mySenses.map(Number), ...(this.addedSense().get(item.id) ?? [])]);
+  }
+
   protected translations(item: LexemeDto): string {
     return item.translations.map((t) => t.text).join(', ');
   }
 
-  protected async add(item: LexemeDto): Promise<void> {
+  protected async add(item: LexemeDto, sense: number | null = null): Promise<void> {
     this.adding.update((s) => new Set(s).add(item.id));
     try {
-      await this.api.invoke(addMyWord, { body: fromBase(item.id) });
+      const body = sense === null ? fromBase(item.id) : { ...fromBase(item.id), sense, context: this.context()?.slice(0, 512) || null };
+      await this.api.invoke(addMyWord, { body });
       this.added.update((s) => new Set(s).add(item.id));
+      if (sense !== null) this.addedSense.update((m) => new Map(m).set(item.id, new Set([...(m.get(item.id) ?? []), sense])));
       this.wordAdded.emit(item);
-      toast.success(`«${item.text}» в вашем словаре`);
+      toast.success(
+        sense === null ? `«${item.text}» в вашем словаре` : `«${item.text}» — ${item.senses[sense].translations[0]}`,
+        sense === null ? undefined : { description: 'Учите слово в этом значении.' },
+      );
     } catch (e) {
       toast.error(problemMessage(e, 'Не удалось добавить слово.'));
     } finally {

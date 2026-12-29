@@ -140,7 +140,8 @@ public sealed class DictionaryLookup(
     /// </summary>
     public async Task<bool> CompleteAsync(Lexeme lexeme, CancellationToken cancellationToken)
     {
-        bool needsDictionary = lexeme.Transcription is null || lexeme.PartOfSpeech is null || lexeme.Examples.Count == 0;
+        bool needsSenses = NeedsSenses(lexeme);
+        bool needsDictionary = lexeme.Transcription is null || lexeme.PartOfSpeech is null || lexeme.Examples.Count == 0 || needsSenses;
         bool needsExample = !lexeme.Examples.Any(e => e.Translation is not null);
         if (!needsDictionary && !needsExample && lexeme.Level is not null)
         {
@@ -148,6 +149,7 @@ public sealed class DictionaryLookup(
         }
 
         DictionaryEntry? entry = null;
+        IReadOnlyList<DictionaryEntry> found = [];
         if (needsDictionary)
         {
             IReadOnlyList<DictionaryEntry> entries;
@@ -158,15 +160,18 @@ public sealed class DictionaryLookup(
             catch (DictionaryUnavailableException)
             {
                 entries = [];
+                needsSenses = false; // словарь не ответил — значения поищем в следующий раз
             }
 
             entry = entries.FirstOrDefault(e => lexeme.PartOfSpeech is not null && e.PartOfSpeech == lexeme.PartOfSpeech && e.Translations.Count > 0)
                 ?? entries.FirstOrDefault(e => e.Translations.Count > 0);
+            found = entries;
         }
 
         // В общей базе одно слово — одна запись, поэтому пустую часть речи можно ставить смело.
         PartOfSpeech? pos = lexeme.PartOfSpeech is null ? entry?.PartOfSpeech : null;
-        TranslatedExample? example = needsExample ? await examples.FindAsync(lexeme.Text, cancellationToken) : null;
+        IReadOnlyList<TranslatedExample> many = needsExample || needsSenses ? await examples.FindManyAsync(lexeme.Text, cancellationToken) : [];
+        TranslatedExample? example = needsExample ? many.FirstOrDefault() : null;
         DateTimeOffset now = time.GetUtcNow();
         bool changed = lexeme.FillGaps(
             entry?.Transcription,
@@ -175,6 +180,18 @@ public sealed class DictionaryLookup(
             now,
             LevelFor(lexeme.Text, lexeme.PartOfSpeech ?? pos, lexeme.Type),
             example is null ? null : new LexemeExample(example.Text, example.Translation));
+        if (needsSenses)
+        {
+            // Значения — вокруг переводов, которые уже есть в базе (их мог поправить администратор).
+            IEnumerable<LexemeExample> candidates = lexeme.Examples.Where(e => e.Translation is not null)
+                .Concat(many.Select(e => new LexemeExample(e.Text, e.Translation)))
+                .DistinctBy(e => e.Text);
+            lexeme.SetSenses(
+                SenseBuilder.Build(Ordered(found.Where(e => e.Translations.Count > 0).ToList()), lexeme.TranslationsFor(Lexeme.DefaultLanguage), candidates.ToList()),
+                now);
+            changed = true;
+        }
+
         if (!changed)
         {
             return false;
@@ -293,8 +310,11 @@ public sealed class DictionaryLookup(
 
         DateTimeOffset now = time.GetUtcNow();
         // Пример с переводом из Tatoeba — один на слово.
-        TranslatedExample? withTranslation = withExample ? await examples.FindAsync(translated[0].Text, cancellationToken) : null;
-        List<Lexeme> created = [Lexeme.FromDictionary(MergeEntries(translated, withTranslation), now)];
+        IReadOnlyList<TranslatedExample> found = withExample ? await examples.FindManyAsync(translated[0].Text, cancellationToken) : [];
+        Lexeme lexemeFromDictionary = Lexeme.FromDictionary(MergeEntries(translated, found.FirstOrDefault()), now);
+        lexemeFromDictionary.SetSenses(
+            SenseBuilder.Build(Ordered(translated), null, found.Select(e => new LexemeExample(e.Text, e.Translation)).ToList()), now);
+        List<Lexeme> created = [lexemeFromDictionary];
 
         try
         {
@@ -325,9 +345,8 @@ public sealed class DictionaryLookup(
     /// </summary>
     public LexemeData MergeEntries(IReadOnlyList<DictionaryEntry> translated, TranslatedExample? withTranslation)
     {
-        List<DictionaryEntry> entries = translated.DistinctBy(e => e.PartOfSpeech).Take(MaxEntriesPerWord).ToList();
-        DictionaryEntry main = entries.OrderBy(e => (int?)LevelFor(e.Text, e.PartOfSpeech, e.Type) ?? int.MaxValue).First();
-        List<DictionaryEntry> ordered = [main, .. entries.Where(e => e != main)];
+        List<DictionaryEntry> ordered = Ordered(translated);
+        DictionaryEntry main = ordered[0];
 
         List<LexemeTranslation> translations = ordered.SelectMany(e => e.Translations)
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -353,6 +372,23 @@ public sealed class DictionaryLookup(
             []);
     }
 
+    /// <summary>Части речи слова (не больше <see cref="MaxEntriesPerWord"/>), главная — с самым базовым уровнем — первой.</summary>
+    private List<DictionaryEntry> Ordered(IReadOnlyList<DictionaryEntry> translated)
+    {
+        List<DictionaryEntry> entries = translated.DistinctBy(e => e.PartOfSpeech).Take(MaxEntriesPerWord).ToList();
+        if (entries.Count == 0)
+        {
+            return entries;
+        }
+
+        DictionaryEntry main = entries.OrderBy(e => (int?)LevelFor(e.Text, e.PartOfSpeech, e.Type) ?? int.MaxValue).First();
+        return [main, .. entries.Where(e => e != main)];
+    }
+
+    /// <summary>Значения ищем у слов и фразовых глаголов с несколькими переводами — у остальных делить нечего.</summary>
+    public static bool NeedsSenses(Lexeme lexeme) =>
+        !lexeme.SensesChecked && lexeme.Type is LexemeType.Word or LexemeType.PhrasalVerb && lexeme.Translations.Count >= 2;
+
     private Task<List<Lexeme>> FindAsync(IReadOnlyCollection<string> normalized, CancellationToken cancellationToken) =>
         db.Lexemes
             .Where(l => normalized.Contains(l.NormalizedText))
@@ -365,9 +401,7 @@ public sealed class DictionaryLookup(
     {
         Guid userId = currentUser.UserId;
         List<Guid> ids = found.Select(l => l.Id).ToList();
-        Dictionary<Guid, Guid> mine = await db.UserWords.AsNoTracking()
-            .Where(w => w.UserId == userId && w.LexemeId != null && ids.Contains(w.LexemeId.Value))
-            .ToDictionaryAsync(w => w.LexemeId!.Value, w => w.Id, cancellationToken);
+        Dictionary<Guid, MyLexemeWords> mine = await LexemeCatalog.MineAsync(db, userId, ids, cancellationToken);
 
         List<string> texts = found.Select(l => l.NormalizedText).Append(TextNormalizer.Normalize(query)).Distinct().ToList();
         Guid? custom = await db.UserWords.AsNoTracking()
@@ -378,7 +412,7 @@ public sealed class DictionaryLookup(
         return new LookupResultDto(
             query,
             formOf,
-            found.Select(l => LexemeCatalog.ToDto(l, [], mine.TryGetValue(l.Id, out Guid id) ? id : null)).ToList(),
+            found.Select(l => LexemeCatalog.ToDto(l, [], mine.GetValueOrDefault(l.Id))).ToList(),
             fromDictionary,
             custom);
     }

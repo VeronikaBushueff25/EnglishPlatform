@@ -41,7 +41,15 @@ public sealed record WordView(
     IReadOnlyList<string> Translations,
     string? Example,
     string? ExampleTranslation,
-    string? AudioUrl);
+    string? AudioUrl,
+    Guid? LexemeId = null,
+    IReadOnlyList<OtherSenseView>? OtherSenses = null);
+
+/// <summary>
+/// Другое значение многозначного слова: на знакомстве его можно сразу добавить учить отдельно (<c>Index</c> — номер значения
+/// для «В мои слова»), <c>InDictionary</c> — уже учится.
+/// </summary>
+public sealed record OtherSenseView(int Index, string Meaning, bool InDictionary);
 
 /// <summary>Задание для клиента: без правильных ответов (кроме знакомства, где показывается само слово).</summary>
 public sealed record TaskView(
@@ -58,7 +66,8 @@ public sealed record TaskView(
     string? AudioUrl,
     WordView? Word,
     bool IsWarmUp = false,
-    bool IsProblem = false);
+    bool IsProblem = false,
+    string? Highlight = null);
 
 /// <summary>«Уже знаю»: задание-знакомство, которое пропускаем.</summary>
 public sealed record KnownWordRequest([property: Required] Guid TaskId);

@@ -6,6 +6,7 @@ import { CefrLevel } from '../models/cefr-level';
 import { ExampleDto } from '../models/example-dto';
 import { LexemeType } from '../models/lexeme-type';
 import { PartOfSpeech } from '../models/part-of-speech';
+import { SenseDto } from '../models/sense-dto';
 import { TranslationDto } from '../models/translation-dto';
 export interface LexemeDto {
   audioUrl: (string | null);
@@ -13,8 +14,10 @@ export interface LexemeDto {
   examples: Array<ExampleDto>;
   id: string;
   level: (null | CefrLevel);
+  mySenses: Array<(number | string)>;
   myWordId: (string | null);
   partOfSpeech: (null | PartOfSpeech);
+  senses: Array<SenseDto>;
   text: string;
   transcription: (string | null);
   translations: Array<TranslationDto>;

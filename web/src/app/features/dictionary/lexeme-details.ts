@@ -53,10 +53,48 @@ import { LEXEME_TYPE_LABELS, PART_OF_SPEECH_LABELS, formatTranscription, fromBas
           </div>
 
           <div hlmCardContent class="flex flex-col gap-5">
-            <div>
-              <h2 class="text-muted-foreground mb-1 text-sm font-medium">Перевод</h2>
-              <p translate="no" class="text-lg">{{ translations() }}</p>
-            </div>
+            @if (l.senses.length > 1) {
+              <div>
+                <h2 class="text-muted-foreground mb-2 text-sm font-medium">Значения</h2>
+                <ol class="flex flex-col gap-3">
+                  @for (sense of l.senses; track $index; let si = $index) {
+                    <li class="flex gap-2">
+                      <span class="text-muted-foreground w-4 shrink-0 tabular-nums">{{ si + 1 }}</span>
+                      <div class="min-w-0 flex-1">
+                        <p translate="no" class="text-lg">{{ sense.translations.join(', ') }}</p>
+                        @if (sense.hint || (sense.partOfSpeech && sense.partOfSpeech !== l.partOfSpeech)) {
+                          <p class="text-muted-foreground text-xs">
+                            @if (sense.partOfSpeech && sense.partOfSpeech !== l.partOfSpeech) {
+                              <span>{{ posLabels[sense.partOfSpeech] }}</span>
+                              @if (sense.hint) { · }
+                            }
+                            @if (sense.hint) {
+                              <span lang="en" translate="no">{{ sense.hint }}</span>
+                            }
+                          </p>
+                        }
+                        @if (sense.example; as example) {
+                          <div class="border-primary/30 mt-1 border-s-2 ps-3">
+                            <div class="flex items-start gap-1">
+                              <p class="flex-1 italic" lang="en">{{ example.text }}</p>
+                              <app-speak-button [text]="example.text" />
+                            </div>
+                            @if (example.translation) {
+                              <p translate="no" class="text-muted-foreground text-sm">{{ example.translation }}</p>
+                            }
+                          </div>
+                        }
+                      </div>
+                    </li>
+                  }
+                </ol>
+              </div>
+            } @else {
+              <div>
+                <h2 class="text-muted-foreground mb-1 text-sm font-medium">Перевод</h2>
+                <p translate="no" class="text-lg">{{ translations() }}</p>
+              </div>
+            }
 
             @if (l.examples.length > 0) {
               <div>

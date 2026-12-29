@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideBookOpenText, lucideClapperboard, lucideClipboardPaste, lucideEar, lucideLayoutGrid, lucidePencilLine, lucidePlay, lucideSearchCheck, lucideShuffle, lucideZap } from '@ng-icons/lucide';
+import { lucideBookOpenText, lucideClapperboard, lucideClipboardPaste, lucideEar, lucideLayoutGrid, lucidePencilLine, lucidePlay, lucideSearchCheck, lucideShuffle, lucideSplit, lucideZap } from '@ng-icons/lucide';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 
 interface Activity {
@@ -20,7 +20,7 @@ interface Activity {
 @Component({
   selector: 'app-practice',
   imports: [NgTemplateOutlet, RouterLink, NgIcon, HlmCardImports],
-  providers: [provideIcons({ lucideBookOpenText, lucideClapperboard, lucideClipboardPaste, lucideEar, lucideLayoutGrid, lucidePencilLine, lucidePlay, lucideSearchCheck, lucideShuffle, lucideZap })],
+  providers: [provideIcons({ lucideBookOpenText, lucideClapperboard, lucideClipboardPaste, lucideEar, lucideLayoutGrid, lucidePencilLine, lucidePlay, lucideSearchCheck, lucideShuffle, lucideSplit, lucideZap })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex flex-col gap-4">
@@ -69,6 +69,7 @@ export class Practice {
   ];
 
   protected readonly games: Activity[] = [
+    { link: '/practice/senses', icon: 'lucideSplit', title: 'Многозначные слова', text: 'Run — «бежать» или «управлять»? Что значит слово в этом предложении.', tone: 'bg-teal-500/15 text-teal-600 dark:text-teal-400' },
     { link: '/practice/find-error', icon: 'lucideSearchCheck', title: 'Найди ошибку', text: 'Грамматика: найдите неправильное слово — и узнайте почему. Под ваш уровень.', tone: 'bg-orange-500/15 text-orange-600 dark:text-orange-400' },
     { link: '/practice/match', icon: 'lucideLayoutGrid', title: 'Пары', text: 'Соедините слова с переводами на время.', tone: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' },
     { link: '/practice/blitz', icon: 'lucideZap', title: 'Блиц', text: '60 секунд: верный перевод или нет?', tone: 'bg-amber-500/15 text-amber-600 dark:text-amber-400' },

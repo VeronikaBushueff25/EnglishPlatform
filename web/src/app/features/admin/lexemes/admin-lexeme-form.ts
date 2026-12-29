@@ -22,6 +22,7 @@ import { problemMessage } from '../../../core/http/problem';
 import { ConfirmDelete } from '../../../shared/confirm-delete';
 import { ErrorAlert } from '../../../shared/error-alert';
 import { SpeakButton } from '../../../shared/pronunciation';
+import { AdminLexemeSenses } from './admin-lexeme-senses';
 import {
   CEFR_LEVELS,
   LEXEME_TYPES,
@@ -45,6 +46,7 @@ type ExampleGroup = FormGroup<{ text: FormControl<string>; translation: FormCont
     ConfirmDelete,
     ErrorAlert,
     SpeakButton,
+    AdminLexemeSenses,
     HlmButtonImports,
     HlmCardImports,
     HlmCheckboxImports,

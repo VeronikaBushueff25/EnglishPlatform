@@ -15,7 +15,15 @@ public sealed record LearningWord(
     IReadOnlyList<string> Translations,
     string? Example,
     string? ExampleTranslation,
-    string? AudioUrl);
+    string? AudioUrl,
+    int? Sense = null,
+    IReadOnlyList<LearningSense>? OtherSenses = null);
+
+/// <summary>
+/// Другое значение того же слова базы: номер, перевод для варианта ответа и учит ли его пользователь отдельно.
+/// Нужно заданию «значение в контексте» и знакомству со словом («учить и это значение»).
+/// </summary>
+public sealed record LearningSense(int Index, string Meaning, bool InDictionary);
 
 /// <summary>Чтение личного словаря для других модулей (повторение, занятия).</summary>
 public interface IUserWordsReader

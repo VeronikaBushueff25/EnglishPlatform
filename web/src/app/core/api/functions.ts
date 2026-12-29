@@ -101,6 +101,8 @@ export type { ApplyMyWordSuggestions$Params as ApplyMyWordSuggestions$Params } f
 export { applyMyWordSuggestions as applyMyWordSuggestions } from './fn/my-words/apply-my-word-suggestions';
 export type { GetPracticeWords$Params as GetPracticeWords$Params } from './fn/practice/get-practice-words';
 export { getPracticeWords as getPracticeWords } from './fn/practice/get-practice-words';
+export type { GetSensePractice$Params as GetSensePractice$Params } from './fn/practice/get-sense-practice';
+export { getSensePractice as getSensePractice } from './fn/practice/get-sense-practice';
 export type { AnalyzeSubtitles$Params as AnalyzeSubtitles$Params } from './fn/practice/analyze-subtitles';
 export { analyzeSubtitles as analyzeSubtitles } from './fn/practice/analyze-subtitles';
 export type { AddSubtitleWords$Params as AddSubtitleWords$Params } from './fn/practice/add-subtitle-words';
@@ -215,6 +217,12 @@ export type { AdminImportLexemes$Params as AdminImportLexemes$Params } from './f
 export { adminImportLexemes as adminImportLexemes } from './fn/admin-vocabulary/admin-import-lexemes';
 export type { AdminBulkUpdateLexemes$Params as AdminBulkUpdateLexemes$Params } from './fn/admin-vocabulary/admin-bulk-update-lexemes';
 export { adminBulkUpdateLexemes as adminBulkUpdateLexemes } from './fn/admin-vocabulary/admin-bulk-update-lexemes';
+export type { AdminSaveLexemeSenses$Params as AdminSaveLexemeSenses$Params } from './fn/admin-vocabulary/admin-save-lexeme-senses';
+export { adminSaveLexemeSenses as adminSaveLexemeSenses } from './fn/admin-vocabulary/admin-save-lexeme-senses';
+export type { AdminRebuildLexemeSenses$Params as AdminRebuildLexemeSenses$Params } from './fn/admin-vocabulary/admin-rebuild-lexeme-senses';
+export { adminRebuildLexemeSenses as adminRebuildLexemeSenses } from './fn/admin-vocabulary/admin-rebuild-lexeme-senses';
+export type { AdminPrepareSenses$Params as AdminPrepareSenses$Params } from './fn/admin-vocabulary/admin-prepare-senses';
+export { adminPrepareSenses as adminPrepareSenses } from './fn/admin-vocabulary/admin-prepare-senses';
 export type { AdminPublishMyWords$Params as AdminPublishMyWords$Params } from './fn/admin-vocabulary/admin-publish-my-words';
 export { adminPublishMyWords as adminPublishMyWords } from './fn/admin-vocabulary/admin-publish-my-words';
 export type { AdminCreateCategory$Params as AdminCreateCategory$Params } from './fn/admin-vocabulary/admin-create-category';

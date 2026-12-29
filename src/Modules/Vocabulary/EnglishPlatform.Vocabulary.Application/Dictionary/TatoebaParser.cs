@@ -9,6 +9,10 @@ public sealed record TranslatedExample(string Text, string Translation);
 public interface IExampleSource
 {
     Task<TranslatedExample?> FindAsync(string text, CancellationToken cancellationToken);
+
+    /// <summary>Несколько примеров с переводом, лучшие первыми, — чтобы подобрать пример к каждому значению слова.</summary>
+    async Task<IReadOnlyList<TranslatedExample>> FindManyAsync(string text, CancellationToken cancellationToken) =>
+        await FindAsync(text, cancellationToken) is { } one ? [one] : [];
 }
 
 /// <summary>
@@ -19,7 +23,10 @@ public static class TatoebaParser
 {
     private static readonly string[] StockNames = ["Tom", "Mary", "John", "Ken"];
 
-    public static TranslatedExample? Pick(string json, string text)
+    public static TranslatedExample? Pick(string json, string text) => PickAll(json, text).FirstOrDefault();
+
+    /// <summary>Все подходящие примеры, лучшие первыми.</summary>
+    public static IReadOnlyList<TranslatedExample> PickAll(string json, string text)
     {
         JsonElement root;
         try
@@ -28,12 +35,12 @@ public static class TatoebaParser
         }
         catch (JsonException)
         {
-            return null;
+            return [];
         }
 
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("results", out JsonElement results) || results.ValueKind != JsonValueKind.Array)
         {
-            return null;
+            return [];
         }
 
         string needle = text.Trim().ToLowerInvariant();
@@ -62,7 +69,7 @@ public static class TatoebaParser
         }
 
         // Порядок Tatoeba (по релевантности) сохраняется среди равных: OrderBy стабилен.
-        return candidates.OrderBy(c => c.Score).Select(c => c.Example).FirstOrDefault();
+        return candidates.OrderBy(c => c.Score).Select(c => c.Example).DistinctBy(e => e.Text).ToList();
     }
 
     private static string? Russian(JsonElement result)

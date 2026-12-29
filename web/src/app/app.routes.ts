@@ -85,6 +85,7 @@ export const routes: Routes = [
       { path: 'scramble', title: 'Собери слово', loadComponent: () => import('./features/practice/games').then((m) => m.ScrambleGame) },
       { path: 'listen', title: 'На слух', loadComponent: () => import('./features/practice/games-extra').then((m) => m.ListenGame) },
       { path: 'spell', title: 'Напиши слово', loadComponent: () => import('./features/practice/games-extra').then((m) => m.SpellGame) },
+      { path: 'senses', title: 'Многозначные слова', loadComponent: () => import('./features/practice/senses-game').then((m) => m.SensesGame) },
       { path: 'find-error', title: 'Найди ошибку', loadComponent: () => import('./features/practice/find-error').then((m) => m.FindError) },
       { path: 'subtitles', title: 'Субтитры', loadComponent: () => import('./features/practice/subtitles').then((m) => m.Subtitles) },
     ],

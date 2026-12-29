@@ -26,6 +26,12 @@ public enum ExerciseKind
 
     /// <summary>Перевод → выбрать английское слово из вариантов. Лёгкая «разминка» перед вводом для проблемных слов.</summary>
     ChooseWord,
+
+    /// <summary>
+    /// Значение в контексте: предложение с многозначным словом → выбрать, что слово значит именно здесь.
+    /// Неправильные варианты — другие значения того же слова (run: «управлять» против «бежать»).
+    /// </summary>
+    ChooseSense,
 }
 
 public enum AnswerVerdict
@@ -56,7 +62,8 @@ public enum ErrorTag
 /// Как часто давать тот или иной формат. Собирается из слабых мест пользователя: частые ошибки в формах слова —
 /// больше пропусков в предложениях, частые опечатки — больше чистого ввода, плохо на слух — больше заданий на слух.
 /// </summary>
-public sealed record ExercisePreferences(double ListenShare, double GapShare)
+/// <param name="SenseShare">Доля заданий «значение в контексте» при узнавании многозначного слова.</param>
+public sealed record ExercisePreferences(double ListenShare, double GapShare, double SenseShare = 0.5)
 {
     public static readonly ExercisePreferences Default = new(0.3, 0.6);
 }
@@ -72,7 +79,13 @@ public sealed record ExerciseWord(
     IReadOnlyList<string> Translations,
     string? Example,
     string? ExampleTranslation,
-    string? AudioUrl);
+    string? AudioUrl,
+    Guid? LexemeId = null,
+    int? Sense = null,
+    IReadOnlyList<ExerciseSense>? OtherSenses = null);
+
+/// <summary>Другое значение того же слова базы (для «значения в контексте» и знакомства со словом).</summary>
+public sealed record ExerciseSense(int Index, string Meaning, bool InDictionary);
 
 /// <summary>
 /// Задание целиком, вместе с правильными ответами. Хранится на сервере (снимок попадает в журнал попыток),
@@ -91,7 +104,8 @@ public sealed record ExerciseTask(
     string? Sentence,
     string? SentenceTranslation,
     string? Hint,
-    IReadOnlyList<string>? Synonyms = null);
+    IReadOnlyList<string>? Synonyms = null,
+    string? Highlight = null);
 
 /// <param name="IsSynonym">Ответ — другое слово из словаря пользователя с тем же переводом: засчитан, но не как «легко».</param>
 public sealed record CheckResult(AnswerVerdict Verdict, ErrorTag ErrorTag, string CorrectAnswer, string Explanation, bool IsSynonym = false);

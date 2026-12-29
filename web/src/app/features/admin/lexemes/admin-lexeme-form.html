@@ -157,6 +157,9 @@
         </form>
       </div>
     </section>
+    @if (!isNew() && lexeme.hasValue()) {
+      <app-admin-lexeme-senses [lexeme]="lexeme.value()" />
+    }
   } @else {
     <div class="text-muted-foreground flex items-center gap-2"><hlm-spinner aria-label="Загрузка" /> Загружаем…</div>
   }

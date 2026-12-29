@@ -60,6 +60,12 @@ public sealed class UserWord : Entity<Guid>
 
     public string? Note { get; private set; }
 
+    /// <summary>
+    /// Номер значения многозначного слова базы (<see cref="Lexeme.Senses"/>), которое учит пользователь; null — слово целиком.
+    /// Одно слово базы может быть в словаре несколько раз — по разу на значение: у каждого свои карточки повторения.
+    /// </summary>
+    public int? Sense { get; private set; }
+
     /// <summary>Пользователь правил слово, добавленное из общей базы: правки администратора его больше не трогают.</summary>
     public bool IsEdited { get; private set; }
 
@@ -71,6 +77,27 @@ public sealed class UserWord : Entity<Guid>
     {
         var word = new UserWord(Guid.CreateVersion7(), userId, now) { LexemeId = lexeme.Id };
         word.SyncWith(lexeme, language, now);
+        return word;
+    }
+
+    /// <summary>
+    /// Слово базы в одном значении: переводы и часть речи значения, пример — предложение, где слово встретилось,
+    /// или пример этого значения. Это своя копия: правки базы её не переписывают.
+    /// </summary>
+    public static UserWord FromSense(Guid userId, Lexeme lexeme, int sense, string? context, DateTimeOffset now)
+    {
+        UserWord word = FromLexeme(userId, lexeme, Lexeme.DefaultLanguage, now);
+        LexemeSense chosen = lexeme.Senses[sense];
+        string? ownExample = TextNormalizer.NullIfEmpty(context);
+        word.Apply(word.ToData() with
+        {
+            Translations = chosen.Translations,
+            PartOfSpeech = chosen.PartOfSpeech ?? word.PartOfSpeech,
+            Example = ownExample ?? chosen.Example?.Text ?? word.Example,
+            ExampleTranslation = ownExample is not null ? null : chosen.Example is { } e ? e.Translation : word.ExampleTranslation,
+        }, now);
+        word.Sense = sense;
+        word.IsEdited = true;
         return word;
     }
 
@@ -155,6 +182,13 @@ public sealed class UserWord : Entity<Guid>
         Example = example?.Text;
         ExampleTranslation = example?.Translation;
         SearchText = TextNormalizer.SearchKey(Text, Translations);
+        UpdatedAt = now;
+    }
+
+    /// <summary>Значения слова базы переставили или поменяли — номер значения этой копии пересчитан.</summary>
+    public void MoveToSense(int sense, DateTimeOffset now)
+    {
+        Sense = sense;
         UpdatedAt = now;
     }
 

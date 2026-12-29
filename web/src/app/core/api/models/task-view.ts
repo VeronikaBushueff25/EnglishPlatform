@@ -6,6 +6,7 @@ import { WordView } from '../models/word-view';
 export interface TaskView {
   audioText: (string | null);
   audioUrl: (string | null);
+  highlight?: (string | null);
   hint: (string | null);
   isProblem?: boolean;
   isWarmUp?: boolean;

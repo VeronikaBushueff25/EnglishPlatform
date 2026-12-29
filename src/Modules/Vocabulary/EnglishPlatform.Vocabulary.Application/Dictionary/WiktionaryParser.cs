@@ -57,7 +57,8 @@ public static class WiktionaryParser
                 continue; // имена собственные, аффиксы, символы
             }
 
-            List<string> translations = Translations(root);
+            List<(string Sense, List<string> Words)> groups = SenseGroups(root);
+            List<string> translations = Translations(groups);
             string? lemma = LemmaOf(root, word);
             if (translations.Count == 0 && lemma is null)
             {
@@ -72,7 +73,11 @@ public static class WiktionaryParser
                 translations,
                 Examples(root),
                 lemma,
-                MainGlosses(root)));
+                MainGlosses(root),
+                groups.Where(g => g.Words.Count > 0)
+                    .Take(Lexeme.MaxSenses)
+                    .Select(g => new DictionarySense(TextNormalizer.NullIfEmpty(g.Sense), g.Words.Take(LexemeSense.MaxTranslations).ToList()))
+                    .ToList()));
         }
 
         // Сначала статьи с переводом; формы (без перевода) — после.
@@ -141,7 +146,7 @@ public static class WiktionaryParser
     /// «рассчитывать, понимать, разрабатывать, получаться», а не четыре синонима первого значения.
     /// Из видовой пары берём несовершенный вид (откладывать, а не отложить). Затем добираем до лимита вторыми вариантами.
     /// </summary>
-    private static List<string> Translations(JsonElement root)
+    private static List<(string Sense, List<string> Words)> SenseGroups(JsonElement root)
     {
         var senses = new List<(string Sense, List<string> Words, List<string> Perfective)>();
         void Collect(JsonElement container)
@@ -198,10 +203,15 @@ public static class WiktionaryParser
             }
         }
 
+        return senses.Select(s => (s.Sense, s.Words)).ToList();
+    }
+
+    private static List<string> Translations(List<(string Sense, List<string> Words)> senses)
+    {
         var result = new List<string>();
         for (int round = 0; result.Count < MaxTranslations && senses.Any(s => s.Words.Count > round); round++)
         {
-            foreach ((string _, List<string> words, List<string> _) in senses)
+            foreach ((string _, List<string> words) in senses)
             {
                 if (words.Count > round && !result.Contains(words[round], StringComparer.OrdinalIgnoreCase) && result.Count < MaxTranslations)
                 {

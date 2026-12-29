@@ -15,6 +15,7 @@ export interface MyWordDto {
   lexemeId: (string | null);
   note: (string | null);
   partOfSpeech: (null | PartOfSpeech);
+  sense?: (number | string | null);
   text: string;
   transcription: (string | null);
   translations: Array<string>;

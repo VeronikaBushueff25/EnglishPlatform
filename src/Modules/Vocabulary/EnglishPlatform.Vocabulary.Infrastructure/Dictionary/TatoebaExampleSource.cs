@@ -19,36 +19,39 @@ public sealed class TatoebaExampleSource(
 {
     private const string KeyPrefix = "tatoeba:";
 
-    public async Task<TranslatedExample?> FindAsync(string text, CancellationToken cancellationToken)
+    public async Task<TranslatedExample?> FindAsync(string text, CancellationToken cancellationToken) =>
+        (await FindManyAsync(text, cancellationToken)).FirstOrDefault();
+
+    public async Task<IReadOnlyList<TranslatedExample>> FindManyAsync(string text, CancellationToken cancellationToken)
     {
         string word = TextNormalizer.Normalize(text);
         string key = KeyPrefix + word;
         if (!options.Enabled || word.Length == 0 || key.Length > DictionaryCacheEntry.MaxKeyLength)
         {
-            return null;
+            return [];
         }
 
         DateTimeOffset now = time.GetUtcNow();
         DictionaryCacheEntry? cached = await db.DictionaryCache.SingleOrDefaultAsync(c => c.Id == key, cancellationToken);
         if (cached is not null && (cached.Found || cached.FetchedAt > now.AddDays(-options.NotFoundCacheDays)))
         {
-            return cached.Found ? TatoebaParser.Pick(cached.Payload, word) : null;
+            return cached.Found ? TatoebaParser.PickAll(cached.Payload, word) : [];
         }
 
         string? payload = await FetchAsync(word, cancellationToken);
         if (payload is null)
         {
-            return null;
+            return [];
         }
 
-        TranslatedExample? example = TatoebaParser.Pick(payload, word);
+        IReadOnlyList<TranslatedExample> found = TatoebaParser.PickAll(payload, word);
         if (cached is null)
         {
-            db.DictionaryCache.Add(DictionaryCacheEntry.Create(key, payload, example is not null, now));
+            db.DictionaryCache.Add(DictionaryCacheEntry.Create(key, payload, found.Count > 0, now));
         }
         else
         {
-            cached.Refresh(payload, example is not null, now);
+            cached.Refresh(payload, found.Count > 0, now);
         }
 
         try
@@ -60,7 +63,7 @@ public sealed class TatoebaExampleSource(
             // Параллельный запрос уже сохранил ответ.
         }
 
-        return example;
+        return found;
     }
 
     private async Task<string?> FetchAsync(string word, CancellationToken cancellationToken)

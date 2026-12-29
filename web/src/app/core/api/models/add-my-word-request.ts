@@ -5,12 +5,14 @@ import { CefrLevel } from '../models/cefr-level';
 import { LexemeType } from '../models/lexeme-type';
 import { PartOfSpeech } from '../models/part-of-speech';
 export interface AddMyWordRequest {
+  context?: (string | null);
   example: (string | null);
   exampleTranslation: (string | null);
   level?: (null | CefrLevel);
   lexemeId: (string | null);
   note: (string | null);
   partOfSpeech?: (null | PartOfSpeech);
+  sense?: (number | string | null);
   text: (string | null);
   transcription: (string | null);
   translations: (Array<string> | null);

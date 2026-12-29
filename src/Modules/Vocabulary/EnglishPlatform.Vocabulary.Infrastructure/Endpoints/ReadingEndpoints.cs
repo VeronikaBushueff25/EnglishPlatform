@@ -88,6 +88,15 @@ internal static class ReadingEndpoints
             .WithName("GetPracticeWords")
             .WithSummary("Случайные слова личного словаря для игр (расписание повторений не меняется)");
 
+        api.MapGet("/practice/senses", async (int? count, EnglishPlatform.Vocabulary.Application.Senses.SenseService service, CancellationToken ct) =>
+                (await service.RoundsAsync(count ?? 10, ct)).ToHttpResult())
+            .WithTags("Practice")
+            .RequireAuthorization()
+            .WithName("GetSensePractice")
+            .WithSummary("Многозначные слова: раунды «что значит слово здесь» и «в каком предложении это значение»")
+            .Produces<IReadOnlyList<EnglishPlatform.Vocabulary.Application.Senses.SenseRoundDto>>()
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         RouteGroupBuilder subtitles = api.MapGroup("/practice/subtitles").WithTags("Practice").RequireAuthorization();
 
         subtitles.MapPost("/analyze", async (AnalyzeSubtitlesRequest request, SubtitleService service, CancellationToken ct) =>

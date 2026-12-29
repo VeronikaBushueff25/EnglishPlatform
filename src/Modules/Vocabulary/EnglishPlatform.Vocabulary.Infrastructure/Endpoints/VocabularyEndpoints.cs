@@ -2,6 +2,7 @@ using EnglishPlatform.BuildingBlocks.Infrastructure.Http;
 using EnglishPlatform.BuildingBlocks.Paging;
 using EnglishPlatform.BuildingBlocks.Security;
 using EnglishPlatform.Vocabulary.Application;
+using EnglishPlatform.Vocabulary.Application.Senses;
 using EnglishPlatform.Vocabulary.Domain;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -172,6 +173,26 @@ internal static class VocabularyEndpoints
             .WithName("AdminBulkUpdateLexemes")
             .Produces<BulkResult>()
             .ProducesProblem(StatusCodes.Status404NotFound);
+
+        lexemes.MapPut("/{id:guid}/senses", async (Guid id, SaveSensesRequest request, SenseService service, CancellationToken ct) =>
+                (await service.SaveAsync(id, request, ct)).ToHttpResult())
+            .WithValidation<SaveSensesRequest>()
+            .WithName("AdminSaveLexemeSenses")
+            .WithSummary("Значения слова целиком, в нужном порядке (меньше двух — слово однозначное)")
+            .Produces<LexemeDto>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        lexemes.MapPost("/{id:guid}/senses/rebuild", async (Guid id, SenseService service, CancellationToken ct) =>
+                (await service.RebuildAsync(id, ct)).ToHttpResult())
+            .WithName("AdminRebuildLexemeSenses")
+            .WithSummary("Разобрать значения слова заново из Викисловаря")
+            .Produces<LexemeDto>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        lexemes.MapPost("/senses/prepare", async (int? limit, SenseService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.PrepareAsync(limit ?? 10, ct)))
+            .WithName("AdminPrepareSenses")
+            .WithSummary("Подготовить частые многозначные слова для практики (за раз до 20 — это запросы в словари)");
 
         lexemes.MapPost("/from-my-words", async (VocabularyAdminService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.PublishMyWordsAsync(ct)))

@@ -1100,6 +1100,54 @@
         }
       }
     },
+    "/api/v1/practice/senses": {
+      "get": {
+        "tags": [
+          "Practice"
+        ],
+        "summary": "Многозначные слова: раунды «что значит слово здесь» и «в каком предложении это значение»",
+        "operationId": "GetSensePractice",
+        "parameters": [
+          {
+            "name": "count",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SenseRoundDto"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/learning/today": {
       "get": {
         "tags": [
@@ -2759,6 +2807,145 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/lexemes/{id}/senses": {
+      "put": {
+        "tags": [
+          "Admin: vocabulary"
+        ],
+        "summary": "Значения слова целиком, в нужном порядке (меньше двух — слово однозначное)",
+        "operationId": "AdminSaveLexemeSenses",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSensesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexemeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/lexemes/{id}/senses/rebuild": {
+      "post": {
+        "tags": [
+          "Admin: vocabulary"
+        ],
+        "summary": "Разобрать значения слова заново из Викисловаря",
+        "operationId": "AdminRebuildLexemeSenses",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexemeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/lexemes/senses/prepare": {
+      "post": {
+        "tags": [
+          "Admin: vocabulary"
+        ],
+        "summary": "Подготовить частые многозначные слова для практики (за раз до 20 — это запросы в словари)",
+        "operationId": "AdminPrepareSenses",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrepareSensesResult"
                 }
               }
             }
@@ -6313,6 +6500,24 @@
                 "$ref": "#/components/schemas/PartOfSpeech"
               }
             ]
+          },
+          "sense": {
+            "maximum": 5,
+            "minimum": 0,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "context": {
+            "maxLength": 512,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -7466,7 +7671,8 @@
           "ListenChoose",
           "TypeWord",
           "FillGap",
-          "ChooseWord"
+          "ChooseWord",
+          "ChooseSense"
         ]
       },
       "FeedItemDto": {
@@ -8765,7 +8971,9 @@
           "examples",
           "categories",
           "myWordId",
-          "updatedAt"
+          "updatedAt",
+          "senses",
+          "mySenses"
         ],
         "type": "object",
         "properties": {
@@ -8839,6 +9047,23 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "senses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SenseDto"
+            }
+          },
+          "mySenses": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
           }
         }
       },
@@ -9491,6 +9716,15 @@
           "addedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "sense": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -9575,6 +9809,30 @@
           "InviteJoined",
           "Reaction"
         ]
+      },
+      "OtherSenseView": {
+        "required": [
+          "index",
+          "meaning",
+          "inDictionary"
+        ],
+        "type": "object",
+        "properties": {
+          "index": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "meaning": {
+            "type": "string"
+          },
+          "inDictionary": {
+            "type": "boolean"
+          }
+        }
       },
       "PagedResultOfAdminUserDto": {
         "required": [
@@ -9976,7 +10234,8 @@
           "Spell",
           "FindError",
           "DayChest",
-          "Grammar"
+          "Grammar",
+          "Senses"
         ]
       },
       "PetActivityRequest": {
@@ -11046,6 +11305,40 @@
           }
         }
       },
+      "PrepareSensesResult": {
+        "required": [
+          "processed",
+          "ready",
+          "remaining"
+        ],
+        "type": "object",
+        "properties": {
+          "processed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "ready": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "remaining": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -11822,6 +12115,72 @@
           }
         }
       },
+      "SaveSenseRequest": {
+        "required": [
+          "translations",
+          "partOfSpeech",
+          "hint",
+          "example",
+          "exampleTranslation"
+        ],
+        "type": "object",
+        "properties": {
+          "translations": {
+            "maxItems": 3,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "partOfSpeech": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartOfSpeech"
+              }
+            ]
+          },
+          "hint": {
+            "maxLength": 120,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "example": {
+            "maxLength": 512,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "exampleTranslation": {
+            "maxLength": 512,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SaveSensesRequest": {
+        "required": [
+          "senses"
+        ],
+        "type": "object",
+        "properties": {
+          "senses": {
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SaveSenseRequest"
+            }
+          }
+        }
+      },
       "SaveSocialProfileRequest": {
         "required": [
           "nickname",
@@ -11874,6 +12233,120 @@
           "nickname": {
             "maxLength": 21,
             "type": "string"
+          }
+        }
+      },
+      "SenseDto": {
+        "required": [
+          "translations",
+          "partOfSpeech",
+          "hint",
+          "example"
+        ],
+        "type": "object",
+        "properties": {
+          "translations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "partOfSpeech": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartOfSpeech"
+              }
+            ]
+          },
+          "hint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "example": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ExampleDto"
+              }
+            ]
+          }
+        }
+      },
+      "SenseRoundDto": {
+        "required": [
+          "kind",
+          "lexemeId",
+          "word",
+          "sentence",
+          "highlight",
+          "meaning",
+          "options",
+          "notes",
+          "correct",
+          "translation"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "lexemeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "word": {
+            "type": "string"
+          },
+          "sentence": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "highlight": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "meaning": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "correct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "translation": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -12761,6 +13234,12 @@
           "isProblem": {
             "type": "boolean",
             "default": false
+          },
+          "highlight": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -13532,6 +14011,22 @@
               "null",
               "string"
             ]
+          },
+          "lexemeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "otherSenses": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/OtherSenseView"
+            }
           }
         }
       }

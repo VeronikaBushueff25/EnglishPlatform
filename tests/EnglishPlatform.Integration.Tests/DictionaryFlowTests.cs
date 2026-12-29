@@ -14,6 +14,51 @@ public sealed class DictionaryFlowTests(ApiFactory factory) : IClassFixture<ApiF
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Polysemous_word_has_senses_and_is_learned_in_the_chosen_one()
+    {
+        factory.SkipIfUnavailable();
+        HttpClient client = await UserClientAsync();
+
+        JsonElement item = (await GetJsonAsync(client, "/api/v1/dictionary/lookup?text=flarnish")).GetProperty("items")[0];
+        JsonElement senses = item.GetProperty("senses");
+        senses.GetArrayLength().ShouldBe(2);
+        senses[0].GetProperty("translations")[0].GetString().ShouldBe("водить");
+        senses[0].GetProperty("example").GetProperty("text").GetString().ShouldBe("He flarnishes a truck.");
+        senses[1].GetProperty("hint").GetString().ShouldBe("to manage");
+        senses[1].GetProperty("example").GetProperty("translation").GetString().ShouldBe("Она руководит большой компанией.");
+
+        // Встретили в тексте в значении «руководить» — учим только его, пример — предложение из текста.
+        HttpResponseMessage added = await client.PostAsJsonAsync("/api/v1/my-words", new
+        {
+            lexemeId = item.GetProperty("id").GetGuid(),
+            sense = 1,
+            context = "My aunt flarnishes a bakery downtown.",
+        }, Ct);
+        added.StatusCode.ShouldBe(HttpStatusCode.OK, await added.Content.ReadAsStringAsync(Ct));
+        JsonElement word = await added.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        word.GetProperty("translations").EnumerateArray().Select(t => t.GetString()).ShouldBe(["руководить", "управлять"]);
+        word.GetProperty("example").GetString().ShouldBe("My aunt flarnishes a bakery downtown.");
+        word.GetProperty("sense").GetInt32().ShouldBe(1);
+
+        // Второе значение — отдельным словом (своя карточка); то же значение и «все значения» — уже нельзя.
+        Guid lexemeId = item.GetProperty("id").GetGuid();
+        (await client.PostAsJsonAsync("/api/v1/my-words", new { lexemeId, sense = 1 }, Ct)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await client.PostAsJsonAsync("/api/v1/my-words", new { lexemeId }, Ct)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await client.PostAsJsonAsync("/api/v1/my-words", new { lexemeId, sense = 0 }, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        JsonElement again = (await GetJsonAsync(client, "/api/v1/dictionary/lookup?text=flarnish")).GetProperty("items")[0];
+        again.GetProperty("mySenses").EnumerateArray().Select(s => s.GetInt32()).ShouldBe([0, 1]);
+
+        // В занятии у слова видны другие значения: на знакомстве их можно добавить сразу.
+        Guid sessionId = (await PostJsonAsync(client, "/api/v1/sessions", new { })).GetProperty("id").GetGuid();
+        JsonElement task = (await GetJsonAsync(client, $"/api/v1/sessions/{sessionId}/next")).GetProperty("task");
+        task.GetProperty("kind").GetString().ShouldBe("Introduce");
+        JsonElement others = task.GetProperty("word").GetProperty("otherSenses");
+        others.GetArrayLength().ShouldBe(1);
+        others[0].GetProperty("inDictionary").GetBoolean().ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task Unknown_word_is_imported_once_and_then_found_in_base()
     {
         factory.SkipIfUnavailable();

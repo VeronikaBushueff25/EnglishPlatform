@@ -644,11 +644,17 @@ public sealed class SessionService(
         task.Kind is ExerciseKind.ListenChoose or ExerciseKind.Introduce ? task.Word.AudioUrl : null,
         task.Kind == ExerciseKind.Introduce ? ToWordView(task.Word) : null,
         IsWarmUp: item.NeedsWarmUp,
-        IsProblem: item.IsProblem);
+        IsProblem: item.IsProblem,
+        Highlight: task.Highlight);
 
     private static WordView ToWordView(ExerciseWord word) => new(
-        word.UserWordId, word.Text, word.Type, word.PartOfSpeech, word.Level, word.Transcription, word.Translations, word.Example, word.ExampleTranslation, word.AudioUrl);
+        word.UserWordId, word.Text, word.Type, word.PartOfSpeech, word.Level, word.Transcription, word.Translations, word.Example, word.ExampleTranslation, word.AudioUrl,
+        word.LexemeId,
+        word.OtherSenses?.Select(s => new OtherSenseView(s.Index, s.Meaning, s.InDictionary)).ToList());
 
     private static ExerciseWord ToExerciseWord(LearningWord word) => new(
-        word.Id, word.Text, word.Type, word.PartOfSpeech, word.Level, word.Transcription, word.Translations, word.Example, word.ExampleTranslation, word.AudioUrl);
+        word.Id, word.Text, word.Type, word.PartOfSpeech, word.Level, word.Transcription, word.Translations, word.Example, word.ExampleTranslation, word.AudioUrl,
+        word.LexemeId,
+        word.Sense,
+        word.OtherSenses?.Select(s => new ExerciseSense(s.Index, s.Meaning, s.InDictionary)).ToList());
 }

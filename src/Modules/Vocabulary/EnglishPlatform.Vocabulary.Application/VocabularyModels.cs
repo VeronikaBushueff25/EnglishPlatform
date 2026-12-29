@@ -39,7 +39,15 @@ public sealed record LexemeDto(
     IReadOnlyList<ExampleDto> Examples,
     IReadOnlyList<CategoryRefDto> Categories,
     Guid? MyWordId,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    IReadOnlyList<SenseDto> Senses,
+    IReadOnlyList<int> MySenses);
+
+/// <summary>
+/// Значение многозначного слова: переводы, часть речи, подсказка (по-английски) и пример этого значения.
+/// У слова базы <c>MySenses</c> — какие значения уже в словаре пользователя (пусто и есть MyWordId — слово целиком).
+/// </summary>
+public sealed record SenseDto(IReadOnlyList<string> Translations, PartOfSpeech? PartOfSpeech, string? Hint, ExampleDto? Example);
 
 /// <summary>Слово личного словаря. Уровень и аудио берутся из общей базы, если слово оттуда.</summary>
 public sealed record MyWordDto(
@@ -56,7 +64,8 @@ public sealed record MyWordDto(
     PartOfSpeech? PartOfSpeech,
     string? AudioUrl,
     bool IsEdited,
-    DateTimeOffset AddedAt);
+    DateTimeOffset AddedAt,
+    int? Sense = null);
 
 /// <summary>Фильтр списка слов. <c>NoLevel</c> — только слова без уровня (чтобы проставить его).</summary>
 /// <summary>Порядок слов в общей базе.</summary>
@@ -96,8 +105,11 @@ public sealed record AddMyWordRequest(
     [property: MaxLength(Lexeme.MaxExampleLength)] string? ExampleTranslation,
     [property: MaxLength(UserWord.MaxNoteLength)] string? Note,
     CefrLevel? Level = null,
-    PartOfSpeech? PartOfSpeech = null) : IValidatableObject
+    PartOfSpeech? PartOfSpeech = null,
+    [property: Range(0, Lexeme.MaxSenses - 1)] int? Sense = null,
+    [property: MaxLength(Lexeme.MaxExampleLength)] string? Context = null) : IValidatableObject
 {
+    // Sense — номер значения слова из базы (учить только его); Context — предложение из текста, где встретилось слово.
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (LexemeId is not null)
@@ -261,6 +273,10 @@ public static class VocabularyErrors
     public static readonly Error CategoryNotFound = Error.NotFound("vocabulary.category_not_found", "Категория не найдена");
 
     public static readonly Error AlreadyInMyWords = Error.Conflict("vocabulary.already_in_my_words", "Это слово уже есть в вашем словаре");
+
+    public static readonly Error SenseAlreadyInMyWords = Error.Conflict("vocabulary.sense_in_my_words", "Это значение слова уже есть в вашем словаре");
+
+    public static readonly Error LearningWholeWord = Error.Conflict("vocabulary.whole_word_in_my_words", "Вы уже учите это слово во всех значениях");
 
     public static readonly Error DuplicateLexeme = Error.Conflict("vocabulary.duplicate_lexeme", "Такое слово уже есть в общей базе");
 

@@ -146,7 +146,7 @@ interface Selection {
           </div>
         </div>
         @if (wordCount() <= lookupWords) {
-          <app-word-lookup [text]="q" [showOwnWordLink]="false" (wordAdded)="remember($event.text)" />
+          <app-word-lookup [text]="q" [context]="sentence()" [showOwnWordLink]="false" (wordAdded)="remember($event.text)" />
         }
         @if (plus.visible() && wordCount() > 1) {
           <div [class.mt-3]="wordCount() <= lookupWords" [class.border-t]="wordCount() <= lookupWords" [class.pt-3]="wordCount() <= lookupWords">

@@ -70,7 +70,7 @@ public sealed class LexemeCatalog(IVocabularyDb db, ICurrentUser currentUser)
             .Take(page.SafePageSize)
             .ToListAsync(cancellationToken);
 
-        Dictionary<Guid, Guid> mine = await MyWordIdsAsync(items.Select(l => l.Id).ToList(), cancellationToken);
+        Dictionary<Guid, MyLexemeWords> mine = await MyWordIdsAsync(items.Select(l => l.Id).ToList(), cancellationToken);
 
         return new PagedResult<LexemeSummaryDto>(
             items.Select(l => new LexemeSummaryDto(
@@ -81,7 +81,7 @@ public sealed class LexemeCatalog(IVocabularyDb db, ICurrentUser currentUser)
                     l.Transcription,
                     l.Level,
                     l.TranslationsFor(Lexeme.DefaultLanguage).Take(TranslationsInList).ToList(),
-                    mine.TryGetValue(l.Id, out Guid wordId) ? wordId : null))
+                    mine.TryGetValue(l.Id, out MyLexemeWords? my) ? my.FirstId : null))
                 .ToList(),
             page.SafePage,
             page.SafePageSize,
@@ -111,8 +111,8 @@ public sealed class LexemeCatalog(IVocabularyDb db, ICurrentUser currentUser)
             .Select(c => new CategoryRefDto(c.Id, c.Name, c.Slug))
             .ToListAsync(cancellationToken);
 
-        Dictionary<Guid, Guid> mine = await MyWordIdsAsync([lexeme.Id], cancellationToken);
-        return ToDto(lexeme, categories, mine.TryGetValue(lexeme.Id, out Guid wordId) ? wordId : null);
+        Dictionary<Guid, MyLexemeWords> mine = await MyWordIdsAsync([lexeme.Id], cancellationToken);
+        return ToDto(lexeme, categories, mine.GetValueOrDefault(lexeme.Id));
     }
 
     public async Task<IReadOnlyList<CategoryDto>> GetCategoriesAsync(CancellationToken cancellationToken) =>
@@ -121,7 +121,7 @@ public sealed class LexemeCatalog(IVocabularyDb db, ICurrentUser currentUser)
             .Select(c => new CategoryDto(c.Id, c.Name, c.Slug, c.Description, db.Lexemes.Count(l => l.CategoryIds.Contains(c.Id))))
             .ToListAsync(cancellationToken);
 
-    internal static LexemeDto ToDto(Lexeme lexeme, IReadOnlyList<CategoryRefDto> categories, Guid? myWordId) => new(
+    internal static LexemeDto ToDto(Lexeme lexeme, IReadOnlyList<CategoryRefDto> categories, MyLexemeWords? mine) => new(
         lexeme.Id,
         lexeme.Text,
         lexeme.Type,
@@ -132,19 +132,34 @@ public sealed class LexemeCatalog(IVocabularyDb db, ICurrentUser currentUser)
         lexeme.Translations.Select(t => new TranslationDto(t.Language, t.Text)).ToList(),
         lexeme.Examples.Select(e => new ExampleDto(e.Text, e.Translation)).ToList(),
         categories,
-        myWordId,
-        lexeme.UpdatedAt);
+        mine?.FirstId,
+        lexeme.UpdatedAt,
+        lexeme.Senses
+            .Select(s => new SenseDto(s.Translations, s.PartOfSpeech, s.Hint, s.Example is { } e ? new ExampleDto(e.Text, e.Translation) : null))
+            .ToList(),
+        mine?.Senses ?? []);
 
-    private async Task<Dictionary<Guid, Guid>> MyWordIdsAsync(IReadOnlyCollection<Guid> lexemeIds, CancellationToken cancellationToken)
+    private Task<Dictionary<Guid, MyLexemeWords>> MyWordIdsAsync(IReadOnlyCollection<Guid> lexemeIds, CancellationToken cancellationToken) =>
+        currentUser.IsAuthenticated ? MineAsync(db, currentUser.UserId, lexemeIds, cancellationToken) : Task.FromResult(new Dictionary<Guid, MyLexemeWords>());
+
+    /// <summary>Слова базы в словаре пользователя: первое его слово и какие значения он учит (пусто — слово целиком).</summary>
+    internal static async Task<Dictionary<Guid, MyLexemeWords>> MineAsync(IVocabularyDb db, Guid userId, IReadOnlyCollection<Guid> lexemeIds, CancellationToken cancellationToken)
     {
-        if (!currentUser.IsAuthenticated || lexemeIds.Count == 0)
+        if (lexemeIds.Count == 0)
         {
             return [];
         }
 
-        Guid userId = currentUser.UserId;
-        return await db.UserWords.AsNoTracking()
+        var words = await db.UserWords.AsNoTracking()
             .Where(w => w.UserId == userId && w.LexemeId != null && lexemeIds.Contains(w.LexemeId.Value))
-            .ToDictionaryAsync(w => w.LexemeId!.Value, w => w.Id, cancellationToken);
+            .OrderBy(w => w.AddedAt)
+            .Select(w => new { LexemeId = w.LexemeId!.Value, w.Id, w.Sense })
+            .ToListAsync(cancellationToken);
+        return words.GroupBy(w => w.LexemeId).ToDictionary(
+            g => g.Key,
+            g => new MyLexemeWords(g.First().Id, g.Where(w => w.Sense != null).Select(w => w.Sense!.Value).Order().ToList()));
     }
 }
+
+/// <summary>Слово базы в словаре пользователя: первое добавленное и номера значений, которые он учит (пусто — слово целиком).</summary>
+public sealed record MyLexemeWords(Guid FirstId, IReadOnlyList<int> Senses);

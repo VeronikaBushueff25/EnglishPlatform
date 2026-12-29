@@ -42,7 +42,9 @@ public sealed class VocabularyAdminService(IVocabularyDb db, ICurrentUser curren
         }
 
         DateTimeOffset now = timeProvider.GetUtcNow();
+        List<LexemeSense> sensesBefore = lexeme.Senses.ToList();
         lexeme.Update(data, now);
+        await Senses.SenseService.RemapAsync(db, lexeme, sensesBefore, now, cancellationToken);
         await SyncUserWordsAsync([lexeme], now, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         return await ToDtoAsync(lexeme, cancellationToken);
@@ -488,7 +490,7 @@ public sealed class VocabularyAdminService(IVocabularyDb db, ICurrentUser curren
             .OrderBy(c => c.Name)
             .Select(c => new CategoryRefDto(c.Id, c.Name, c.Slug))
             .ToListAsync(cancellationToken);
-        return LexemeCatalog.ToDto(lexeme, categories, myWordId: null);
+        return LexemeCatalog.ToDto(lexeme, categories, mine: null);
     }
 
     private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max];

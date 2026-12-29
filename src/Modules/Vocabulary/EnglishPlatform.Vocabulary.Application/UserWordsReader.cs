@@ -44,9 +44,32 @@ public sealed class UserWordsReader(IVocabularyDb db, IWordFrequency frequency) 
             .ToListAsync(cancellationToken);
 
         List<Guid> lexemeIds = words.Where(w => w.LexemeId != null).Select(w => w.LexemeId!.Value).Distinct().ToList();
-        Dictionary<Guid, string?> audio = await db.Lexemes.AsNoTracking()
+        Dictionary<Guid, Lexeme> lexemes = await db.Lexemes.AsNoTracking()
             .Where(l => lexemeIds.Contains(l.Id))
-            .ToDictionaryAsync(l => l.Id, l => l.AudioUrl, cancellationToken);
+            .ToDictionaryAsync(l => l.Id, cancellationToken);
+        List<Guid> polysemous = lexemes.Values.Where(l => l.Senses.Count > 1).Select(l => l.Id).ToList();
+        var learning = (await db.UserWords.AsNoTracking()
+                .Where(w => w.UserId == userId && w.LexemeId != null && polysemous.Contains(w.LexemeId.Value) && w.Sense != null)
+                .Select(w => new { LexemeId = w.LexemeId!.Value, Sense = w.Sense!.Value })
+                .ToListAsync(cancellationToken))
+            .Select(w => (w.LexemeId, w.Sense))
+            .ToHashSet();
+
+        IReadOnlyList<LearningSense>? OthersOf(UserWord word)
+        {
+            if (word.LexemeId is not { } id || !lexemes.TryGetValue(id, out Lexeme? lexeme) || lexeme.Senses.Count < 2)
+            {
+                return null;
+            }
+
+            // Слово в одном значении — остальные значения «другие»; слово целиком — те значения, переводов которых у него нет.
+            HashSet<string> own = MeaningKeys(word.Translations);
+            return lexeme.Senses
+                .Select((s, i) => (Sense: s, Index: i))
+                .Where(x => word.Sense is { } mine ? x.Index != mine : !own.Overlaps(MeaningKeys(x.Sense.Translations)))
+                .Select(x => new LearningSense(x.Index, string.Join(", ", x.Sense.Translations.Take(2)), learning.Contains((id, x.Index))))
+                .ToList();
+        }
 
         return words.Select(w => new LearningWord(
                 w.Id,
@@ -59,7 +82,9 @@ public sealed class UserWordsReader(IVocabularyDb db, IWordFrequency frequency) 
                 w.Translations,
                 w.Example,
                 w.ExampleTranslation,
-                w.LexemeId is { } lexemeId ? audio.GetValueOrDefault(lexemeId) : null))
+                w.LexemeId is { } lexemeId ? lexemes.GetValueOrDefault(lexemeId)?.AudioUrl : null,
+                w.Sense,
+                OthersOf(w)))
             .ToList();
     }
 
@@ -180,8 +205,9 @@ public sealed class UserWordsReader(IVocabularyDb db, IWordFrequency frequency) 
             }
         }
 
+        // Другое значение того же слова (run — «бежать» при вопросе про «управлять») — не неправильный вариант, а второй правильный.
         var userCandidates = await db.UserWords.AsNoTracking()
-            .Where(w => w.UserId == userId && w.Id != wordId)
+            .Where(w => w.UserId == userId && w.Id != wordId && w.NormalizedText != word.NormalizedText)
             .OrderByDescending(w => w.PartOfSpeech == word.PartOfSpeech && w.Type == word.Type)
             .ThenByDescending(w => w.AddedAt)
             .Take(CandidatePool)

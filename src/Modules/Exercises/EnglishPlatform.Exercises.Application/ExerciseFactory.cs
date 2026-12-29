@@ -34,6 +34,11 @@ public sealed partial class ExerciseFactory(Random random)
     {
         if (mode == ExerciseMode.Recognition)
         {
+            if (word.OtherSenses is { Count: > 0 } && random.NextDouble() < preferences.SenseShare && ChooseSense(word, distractors) is { } sense)
+            {
+                return sense;
+            }
+
             bool listen = word.Text.Length <= MaxListenLength && random.NextDouble() < preferences.ListenShare;
             return Choice(word, distractors, listen ? ExerciseKind.ListenChoose : ExerciseKind.ChooseTranslation);
         }
@@ -63,6 +68,52 @@ public sealed partial class ExerciseFactory(Random random)
             null,
             null,
             null);
+    }
+
+    /// <summary>
+    /// Значение в контексте: пример этого значения, слово выделено, варианты — другие значения того же слова
+    /// и (если их мало) переводы других слов. null — в примере слова нет или вариантов не набрать.
+    /// </summary>
+    public ExerciseTask? ChooseSense(ExerciseWord word, IReadOnlyList<string> distractors)
+    {
+        if (string.IsNullOrWhiteSpace(word.Example) || FindInSentence(word.Text, word.Example) is not { } match)
+        {
+            return null;
+        }
+
+        string correct = Meaning(word);
+        var seen = new HashSet<string>(word.Translations, StringComparer.OrdinalIgnoreCase) { correct };
+        List<string> others = (word.OtherSenses ?? [])
+            .Select(s => s.Meaning)
+            .Where(m => !m.Split(", ").Any(seen.Contains) && seen.Add(m))
+            .OrderBy(_ => random.Next())
+            .Take(Options - 1)
+            .ToList();
+        if (others.Count == 0)
+        {
+            return null;
+        }
+
+        List<string> options = others
+            .Concat(distractors.Where(d => !string.IsNullOrWhiteSpace(d) && seen.Add(d)).Take(Options - 1 - others.Count))
+            .Append(correct)
+            .OrderBy(_ => random.Next())
+            .ToList();
+
+        return new ExerciseTask(
+            Guid.CreateVersion7(),
+            ExerciseKind.ChooseSense,
+            word,
+            word.Text,
+            Note(word),
+            options,
+            options.IndexOf(correct),
+            [correct],
+            word.Example,
+            null, // перевод предложения выдал бы ответ — он виден в разборе
+            null,
+            null,
+            word.Example.Substring(match.Index, match.Length));
     }
 
     private ExerciseTask Choice(ExerciseWord word, IReadOnlyList<string> distractors, ExerciseKind kind)

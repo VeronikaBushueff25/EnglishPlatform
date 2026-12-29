@@ -76,12 +76,31 @@ public sealed class MyWordsService(IVocabularyDb db, ICurrentUser currentUser, I
                 return VocabularyErrors.LexemeNotFound;
             }
 
-            if (await db.UserWords.AnyAsync(w => w.UserId == userId && w.LexemeId == lexemeId, cancellationToken))
+            List<int?> mine = await db.UserWords
+                .Where(w => w.UserId == userId && w.LexemeId == lexemeId)
+                .Select(w => w.Sense)
+                .ToListAsync(cancellationToken);
+            int? sense = request.Sense is { } index && index < lexeme.Senses.Count ? index : null;
+            if (mine.Contains(null))
+            {
+                return sense is null ? VocabularyErrors.AlreadyInMyWords : VocabularyErrors.LearningWholeWord;
+            }
+
+            if (sense is null && mine.Count > 0)
             {
                 return VocabularyErrors.AlreadyInMyWords;
             }
 
-            word = UserWord.FromLexeme(userId, lexeme, Lexeme.DefaultLanguage, now);
+            if (sense is not null && mine.Contains(sense))
+            {
+                return VocabularyErrors.SenseAlreadyInMyWords;
+            }
+
+            // Одно значение — то, в котором слово встретилось: своя карточка повторения, свой пример.
+            word = sense is { } chosen
+                ? UserWord.FromSense(userId, lexeme, chosen, request.Context, now)
+                : UserWord.FromLexeme(userId, lexeme, Lexeme.DefaultLanguage, now);
+
             if (!string.IsNullOrWhiteSpace(request.Note))
             {
                 word.Edit(word.ToData() with { Note = request.Note }, now);
@@ -312,7 +331,8 @@ public sealed class MyWordsService(IVocabularyDb db, ICurrentUser currentUser, I
                     w.PartOfSpeech,
                     lexeme?.AudioUrl,
                     w.IsEdited,
-                    w.AddedAt);
+                    w.AddedAt,
+                    w.Sense);
             })
             .ToList();
     }
