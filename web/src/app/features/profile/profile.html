@@ -17,7 +17,7 @@
     <section hlmCard>
       <div hlmCardHeader>
         <h2 hlmCardTitle>Аккаунт</h2>
-        <p hlmCardDescription class="break-all">{{ profile.email }}</p>
+        <p hlmCardDescription class="break-all">{{ user()?.email ?? profile.email }}</p>
         <div hlmCardAction class="flex flex-wrap justify-end gap-1.5">
           @if (profile.supporter) {
             <span hlmBadge class="bg-rose-100 text-rose-700 dark:bg-rose-400/15 dark:text-rose-200">♥ Поддерживает Owlish</span>

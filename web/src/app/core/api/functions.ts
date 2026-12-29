@@ -19,6 +19,10 @@ export type { ResendConfirmationCode$Params as ResendConfirmationCode$Params } f
 export { resendConfirmationCode as resendConfirmationCode } from './fn/auth/resend-confirmation-code';
 export type { ChangePassword$Params as ChangePassword$Params } from './fn/auth/change-password';
 export { changePassword as changePassword } from './fn/auth/change-password';
+export type { RequestEmailChange$Params as RequestEmailChange$Params } from './fn/auth/request-email-change';
+export { requestEmailChange as requestEmailChange } from './fn/auth/request-email-change';
+export type { ConfirmEmailChange$Params as ConfirmEmailChange$Params } from './fn/auth/confirm-email-change';
+export { confirmEmailChange as confirmEmailChange } from './fn/auth/confirm-email-change';
 export type { AdminListUsers$Params as AdminListUsers$Params } from './fn/admin-users/admin-list-users';
 export { adminListUsers as adminListUsers } from './fn/admin-users/admin-list-users';
 export type { AdminSetUserBlocked$Params as AdminSetUserBlocked$Params } from './fn/admin-users/admin-set-user-blocked';

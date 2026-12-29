@@ -26,6 +26,7 @@ import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { Api } from '../../core/api/api';
 import { PlusStatus } from '../../shared/plus-status';
+import { AuthService } from '../../core/auth/auth.service';
 import { getMe, updateMe, updateSettings } from '../../core/api/functions';
 import { InterfaceLanguage } from '../../core/api/models/interface-language';
 import { LearningGoal } from '../../core/api/models/learning-goal';
@@ -65,6 +66,8 @@ export class Profile {
   private readonly api = inject(Api);
   /** Значок Plus в профиле — только когда Plus открыт (или уже есть). */
   protected readonly plusShown = inject(PlusStatus).visible;
+  /** Почта из текущей сессии — сразу меняется после «Сменить почту». */
+  protected readonly user = inject(AuthService).user;
   private readonly fb = inject(NonNullableFormBuilder);
 
   /** ?welcome=1 после регистрации: показываем подсказку заполнить профиль. */

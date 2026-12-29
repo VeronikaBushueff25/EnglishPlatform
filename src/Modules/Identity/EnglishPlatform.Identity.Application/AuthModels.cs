@@ -58,6 +58,22 @@ public sealed record ChangePasswordRequest(
     [property: MaxLength(128)]
     string NewPassword);
 
+/// <summary>Смена почты, шаг 1: новый адрес и текущий пароль (чтобы не сменили с чужого открытого устройства).</summary>
+public sealed record ChangeEmailRequest(
+    [property: Required(ErrorMessage = "Укажите новую почту")]
+    [property: EmailAddress(ErrorMessage = "Некорректный email")]
+    [property: MaxLength(256)]
+    string NewEmail,
+    [property: Required(ErrorMessage = "Укажите текущий пароль")]
+    [property: MaxLength(128)]
+    string CurrentPassword);
+
+/// <summary>Смена почты, шаг 2: код из письма, пришедшего на новый адрес.</summary>
+public sealed record ConfirmChangeEmailRequest(
+    [property: Required(ErrorMessage = "Введите код из письма")]
+    [property: RegularExpression(@"^\s*\d{6}\s*$", ErrorMessage = "Код — 6 цифр из письма")]
+    string Code);
+
 /// <summary>Ответ входа и обновления. Refresh-токен сюда не попадает: он уходит в httpOnly cookie.</summary>
 public sealed record AuthResponse(string AccessToken, DateTimeOffset AccessTokenExpiresAt, AuthUser User);
 

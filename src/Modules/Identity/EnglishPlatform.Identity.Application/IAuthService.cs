@@ -26,6 +26,15 @@ public interface IAuthService
 
     /// <summary>Смена пароля: остальные сессии закрываются, текущая получает новый refresh-токен.</summary>
     Task<Result<AuthSession>> ChangePasswordAsync(ChangePasswordRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Смена почты, шаг 1: проверка пароля и свободного адреса, код уходит на новую почту.</summary>
+    Task<Result> RequestEmailChangeAsync(ChangeEmailRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Смена почты, шаг 2: по коду адрес меняется (и сразу подтверждён), на старый уходит уведомление,
+    /// остальные устройства выходят, это получает новую сессию с новым адресом.
+    /// </summary>
+    Task<Result<AuthSession>> ConfirmEmailChangeAsync(ConfirmChangeEmailRequest request, CancellationToken cancellationToken);
 }
 
 /// <summary>Письма модуля: коды и уведомления. Шаблоны — здесь, доставка (SMTP или лог) — отдельно.</summary>
@@ -36,6 +45,11 @@ public interface IAuthEmailSender
     Task SendPasswordResetCodeAsync(string email, string code, CancellationToken cancellationToken);
 
     Task SendPasswordChangedAsync(string email, CancellationToken cancellationToken);
+
+    Task SendChangeEmailCodeAsync(string newEmail, string code, CancellationToken cancellationToken);
+
+    /// <summary>На старый адрес: почта аккаунта сменилась.</summary>
+    Task SendEmailChangedAsync(string oldEmail, string newEmail, CancellationToken cancellationToken);
 }
 
 public static class AuthErrors
@@ -57,6 +71,9 @@ public static class AuthErrors
 
     public static readonly Error ResendTooSoon =
         Error.Conflict("auth.resend_too_soon", "Письмо уже отправлено. Новый код можно запросить через минуту");
+
+    public static readonly Error SameEmail =
+        Error.Validation("auth.same_email", "Это и так ваша почта");
 
     public static readonly Error AlreadyConfirmed =
         Error.Conflict("auth.already_confirmed", "Почта уже подтверждена");

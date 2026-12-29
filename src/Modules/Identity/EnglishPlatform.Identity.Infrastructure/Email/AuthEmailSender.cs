@@ -48,6 +48,30 @@ internal sealed class AuthEmailSender(IMailTransport transport, IOptions<Identit
                 ]),
             cancellationToken);
 
+    public Task SendChangeEmailCodeAsync(string newEmail, string code, CancellationToken cancellationToken) =>
+        transport.SendAsync(
+            CodeLetter(
+                newEmail,
+                subject: $"{code} — код для смены почты Owlish",
+                title: "Новая почта",
+                intro: "В Owlish хотят сменить почту аккаунта на этот адрес. Введите код на сайте, чтобы подтвердить:",
+                code,
+                outro: "Если это были не вы, ничего не делайте — почта аккаунта не изменится."),
+            cancellationToken);
+
+    public Task SendEmailChangedAsync(string oldEmail, string newEmail, CancellationToken cancellationToken) =>
+        transport.SendAsync(
+            Letter(
+                oldEmail,
+                subject: "Почта аккаунта Owlish изменена",
+                title: "Почта изменена",
+                paragraphs:
+                [
+                    $"Почта вашего аккаунта Owlish изменена на {newEmail}. Входите теперь с новым адресом.",
+                    "Если это были не вы, ответьте на это письмо — поможем вернуть аккаунт.",
+                ]),
+            cancellationToken);
+
     private MailMessage CodeLetter(string to, string subject, string title, string intro, string code, string outro)
     {
         string text = $"{title}\n\n{intro}\n\n{code}\n\nКод действует {Minutes} минут.\n{outro}\n\n— Owlish, {SiteUrl}";

@@ -13,12 +13,13 @@ import { changePassword } from '../../core/api/fn/auth/change-password';
 import { AuthService } from '../../core/auth/auth.service';
 import { problemMessage } from '../../core/http/problem';
 import { ErrorAlert } from '../../shared/error-alert';
+import { AccountEmail } from './account-email';
 import { PASSWORD_HINT, passwordValidators, passwordsMatch } from '../auth/password-rules';
 
-/** Профиль → аккаунт: подтверждена ли почта и смена пароля (нужен текущий). */
+/** Профиль → аккаунт: подтверждена ли почта, смена почты и пароля (нужен текущий). */
 @Component({
   selector: 'app-account-security',
-  imports: [ReactiveFormsModule, RouterLink, NgIcon, ErrorAlert, HlmButtonImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports],
+  imports: [ReactiveFormsModule, RouterLink, NgIcon, ErrorAlert, AccountEmail, HlmButtonImports, HlmFieldImports, HlmInputImports, HlmSpinnerImports],
   providers: [provideIcons({ lucideCircleAlert, lucideCircleCheck, lucideKeyRound })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -31,6 +32,8 @@ import { PASSWORD_HINT, passwordValidators, passwordsMatch } from '../auth/passw
           <a hlmBtn size="sm" variant="outline" routerLink="/confirm-email">Подтвердить</a>
         </div>
       }
+
+      <app-account-email class="block" />
 
       @if (!open()) {
         <button hlmBtn variant="outline" type="button" class="self-start" (click)="open.set(true)"><ng-icon name="lucideKeyRound" /> Сменить пароль</button>

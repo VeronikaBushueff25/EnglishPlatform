@@ -61,6 +61,7 @@ public sealed class IdentityDb(DbContextOptions<IdentityDb> options)
             code.Property(c => c.Id).ValueGeneratedNever();
             code.Property(c => c.Purpose).HasConversion<string>().HasMaxLength(32);
             code.Property(c => c.CodeHash).HasMaxLength(64).IsRequired();
+            code.Property(c => c.NewEmail).HasMaxLength(256);
             code.HasIndex(c => new { c.UserId, c.Purpose, c.CreatedAt });
             code.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
         });

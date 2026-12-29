@@ -275,6 +275,80 @@ internal sealed class AuthService(
         return await CreateSessionAsync(user, cancellationToken);
     }
 
+    public async Task<Result> RequestEmailChangeAsync(ChangeEmailRequest request, CancellationToken cancellationToken)
+    {
+        AppUser? user = await userManager.FindByIdAsync(currentUser.UserId.ToString());
+        if (user?.Email is null)
+        {
+            return AuthErrors.InvalidRefreshToken;
+        }
+
+        if (!await userManager.CheckPasswordAsync(user, request.CurrentPassword))
+        {
+            return AuthErrors.WrongCurrentPassword;
+        }
+
+        string newEmail = request.NewEmail.Trim();
+        if (string.Equals(newEmail, user.Email, StringComparison.OrdinalIgnoreCase))
+        {
+            return AuthErrors.SameEmail;
+        }
+
+        if (await userManager.FindByEmailAsync(newEmail) is not null)
+        {
+            return AuthErrors.EmailTaken;
+        }
+
+        string? code = await codes.IssueAsync(user.Id, EmailCodePurpose.ChangeEmail, cancellationToken, newEmail);
+        if (code is null)
+        {
+            return AuthErrors.ResendTooSoon;
+        }
+
+        return await TrySendAsync(() => emailSender.SendChangeEmailCodeAsync(newEmail, code, cancellationToken), user.Id)
+            ? Result.Success()
+            : AuthErrors.MailFailed;
+    }
+
+    public async Task<Result<AuthSession>> ConfirmEmailChangeAsync(ConfirmChangeEmailRequest request, CancellationToken cancellationToken)
+    {
+        AppUser? user = await userManager.FindByIdAsync(currentUser.UserId.ToString());
+        if (user?.Email is null)
+        {
+            return AuthErrors.InvalidRefreshToken;
+        }
+
+        EmailCode? used = await codes.UseAsync(user.Id, EmailCodePurpose.ChangeEmail, request.Code, cancellationToken);
+        if (used?.NewEmail is not { } newEmail)
+        {
+            return AuthErrors.InvalidCode;
+        }
+
+        // Пока шло письмо, адрес мог занять кто-то другой.
+        if (await userManager.FindByEmailAsync(newEmail) is { } other && other.Id != user.Id)
+        {
+            return AuthErrors.EmailTaken;
+        }
+
+        string oldEmail = user.Email;
+        user.Email = newEmail;
+        user.UserName = newEmail;
+        // Код пришёл на новый адрес — он настоящий.
+        user.EmailConfirmed = true;
+        IdentityResult updated = await userManager.UpdateAsync(user);
+        if (!updated.Succeeded)
+        {
+            return updated.Errors.Any(e => e.Code is "DuplicateEmail" or "DuplicateUserName")
+                ? AuthErrors.EmailTaken
+                : Error.Validation("auth.invalid_email", "Эта почта не подходит", ToDetails(updated, "newEmail"));
+        }
+
+        await RevokeAllAsync(user.Id, timeProvider.GetUtcNow(), cancellationToken);
+        await TrySendAsync(() => emailSender.SendEmailChangedAsync(oldEmail, newEmail, cancellationToken), user.Id);
+        logger.LogInformation("Пользователь {UserId} сменил почту", user.Id);
+        return await CreateSessionAsync(user, cancellationToken);
+    }
+
     private async Task<Result> SendConfirmationAsync(AppUser user, CancellationToken cancellationToken)
     {
         string? code = await codes.IssueAsync(user.Id, EmailCodePurpose.ConfirmEmail, cancellationToken);

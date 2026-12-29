@@ -7,6 +7,9 @@ public enum EmailCodePurpose
 {
     ConfirmEmail,
     ResetPassword,
+
+    /// <summary>Смена почты: код уходит на новый адрес (<see cref="EmailCode.NewEmail"/>).</summary>
+    ChangeEmail,
 }
 
 /// <summary>
@@ -27,10 +30,11 @@ public sealed class EmailCode : Entity<Guid>
         CodeHash = string.Empty;
     }
 
-    private EmailCode(Guid userId, EmailCodePurpose purpose, string codeHash, DateTimeOffset now)
+    private EmailCode(Guid userId, EmailCodePurpose purpose, string codeHash, DateTimeOffset now, string? newEmail)
         : base(Guid.CreateVersion7())
     {
         UserId = userId;
+        NewEmail = newEmail;
         Purpose = purpose;
         CodeHash = codeHash;
         CreatedAt = now;
@@ -49,10 +53,13 @@ public sealed class EmailCode : Entity<Guid>
 
     public int Attempts { get; private set; }
 
+    /// <summary>Для смены почты — на какой адрес меняем.</summary>
+    public string? NewEmail { get; private set; }
+
     public DateTimeOffset? UsedAt { get; private set; }
 
-    public static EmailCode Issue(Guid userId, EmailCodePurpose purpose, string codeHash, DateTimeOffset now) =>
-        new(userId, purpose, codeHash, now);
+    public static EmailCode Issue(Guid userId, EmailCodePurpose purpose, string codeHash, DateTimeOffset now, string? newEmail = null) =>
+        new(userId, purpose, codeHash, now, newEmail);
 
     public bool IsActive(DateTimeOffset now) => UsedAt is null && now < ExpiresAt && Attempts < MaxAttempts;
 

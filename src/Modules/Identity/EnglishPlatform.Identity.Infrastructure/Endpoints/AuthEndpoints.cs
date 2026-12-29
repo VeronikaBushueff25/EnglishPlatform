@@ -99,6 +99,22 @@ internal static class AuthEndpoints
             .WithName("ChangePassword")
             .WithSummary("Сменить пароль: остальные устройства выходят, это получает новую сессию")
             .Produces<AuthResponse>();
+
+        account.MapPost("/change-email", async (ChangeEmailRequest request, IAuthService service, CancellationToken ct) =>
+                (await service.RequestEmailChangeAsync(request, ct)).ToHttpResult())
+            .WithValidation<ChangeEmailRequest>()
+            .WithName("RequestEmailChange")
+            .WithSummary("Сменить почту, шаг 1: код уходит на новый адрес (нужен текущий пароль)")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        account.MapPost("/change-email/confirm", async (ConfirmChangeEmailRequest request, IAuthService service, HttpContext http, CancellationToken ct) =>
+                ToSessionResult(await service.ConfirmEmailChangeAsync(request, ct), http))
+            .WithValidation<ConfirmChangeEmailRequest>()
+            .WithName("ConfirmEmailChange")
+            .WithSummary("Сменить почту, шаг 2: код из письма; остальные устройства выходят, это получает новую сессию")
+            .Produces<AuthResponse>()
+            .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
     private static IResult ToSessionResult(Result<AuthSession> result, HttpContext http)
